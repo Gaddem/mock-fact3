@@ -1,0 +1,36 @@
+{
+  "saison": "Menu de fin d’été",
+  "mise_a_jour": "Affiché le jeudi, servi jusqu’au dimanche",
+  "prix": "42 €",
+  "plats": [
+    {
+      "moment": "Pour s’asseoir",
+      "nom": "Bouillon de poule au serpolet",
+      "detail": "Servi brûlant dans un bol, avec une tranche de la miche du matin."
+    },
+    {
+      "moment": "Ensuite",
+      "nom": "Tomates du rang, huile et sarriette",
+      "detail": "Quatre variétés selon ce qui est mûr. Rien d’autre dessus."
+    },
+    {
+      "moment": "Le plat",
+      "nom": "Épaule d’agneau confite sept heures",
+      "detail": "Avec les haricots de l’année et le jus réduit de la cocotte."
+    },
+    {
+      "moment": "Avant le sucre",
+      "nom": "Fourme du plateau, poires au vin cuit",
+      "detail": "Un fromage de vache affiné trois mois, à deux vallées d’ici."
+    },
+    {
+      "moment": "Pour finir",
+      "nom": "Tarte aux myrtilles, crème de sarrasin",
+      "detail": "Les myrtilles sont ramassées sur les pentes, tant qu’il y en a."
+    }
+  ],
+  "notes": [
+    "Un seul menu pour toute la table. Prévenez à la réservation si quelqu’un ne mange pas de viande : on remplace le plat, pas le repas.",
+    "Le vin n’est pas compris. Trois bouteilles sont ouvertes chaque soir, on sert au verre."
+  ]
+}

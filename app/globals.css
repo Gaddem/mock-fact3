@@ -1,0 +1,778 @@
+@import 'tailwindcss';
+
+/* ---------------------------------------------------------------
+   La Ferrandelle — tokens du projet
+   Palette argile / terre / olive · densité plein-cadre
+   --------------------------------------------------------------- */
+
+:root {
+  --fond: #241c18;
+  --surface: #2f2520;
+  --texte: #f4eae0;
+  --muted: #b3a398;
+  --accent: #d98e5a;
+  --accent-2: #7e9b7a;
+  --bordure: #3d302a;
+
+  /* coin-relevé : un seul coin adouci, celui qu'on soulève. */
+  --radius: 18px;
+  --section-y: 112px;
+  --contenu-max: 1440px;
+
+  /* Le texte est minoritaire : il ne dépasse jamais cette mesure. */
+  --mesure: 46ch;
+
+  /* Trame de lin, définie une fois : la titraille mobile la reprend. */
+  --trame:
+    repeating-linear-gradient(45deg, rgb(244 234 224 / 0.022) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(-45deg, rgb(36 28 24 / 0.32) 0 1px, transparent 1px 4px);
+
+  /* Amplitude du pli. Au-delà, la hauteur projetée fond et le texte se
+     déforme jusqu'à l'illisible : un pli est un pli, pas une pirouette. */
+  --angle: 22deg;
+}
+
+@theme inline {
+  --color-fond: var(--fond);
+  --color-surface: var(--surface);
+  --color-texte: var(--texte);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-bordure: var(--bordure);
+
+  --font-titre: var(--police-titre);
+  --font-texte: var(--police-texte);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--fond);
+    color: var(--texte);
+    font-family: var(--police-texte), system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
+    /* `clip` et non `hidden` : `hidden` ferait de <body> un conteneur de
+       défilement, ce qui casserait la retombée du pied de page (sticky). */
+    overflow-x: hidden;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  @media (min-width: 768px) {
+    body {
+      font-size: 17px;
+    }
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--police-titre), Georgia, serif;
+    font-weight: 500;
+    line-height: 0.98;
+    /* Fraunces déclare ses axes : le dessin un peu charnu et légèrement de
+       travers est le sujet du choix, pas un réglage par défaut. */
+    font-variation-settings:
+      'SOFT' 45,
+      'WONK' 1,
+      'opsz' 120;
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--fond);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+
+/* ---------------------------------------------------------------
+   Tout le CSS maison vit ici.
+
+   Une règle non layerée bat TOUTES les classes Tailwind quelle que soit
+   leur spécificité : un `.plan { position: relative }` hors couche imposerait
+   son `relative` à un élément marqué `absolute inset-0`, qui se retrouverait
+   haut de zéro — invisible, sans la moindre erreur en console.
+
+   Seul le bloc `prefers-reduced-motion`, tout en bas, reste hors couche :
+   celui-là doit tout écraser.
+   --------------------------------------------------------------- */
+@layer components {
+  /* --- toile-tissée : la texture du projet ----------------------------
+     Cantonnée aux surfaces d'argile. Jamais sur une photo, jamais sous un
+     texte posé sur une photo : le rayon d'action d'une texture se réduit à
+     l'écriture, pas après coup en rattrapant le contraste. */
+  .toile {
+    background-image: var(--trame);
+  }
+
+  /* --- pli-de-nappe : la signature -----------------------------------
+     La section clippe et porte la perspective ; la nappe porte le contexte
+     3D et la rotation. Les deux ne peuvent pas être le même élément :
+     `overflow` autre que `visible` force `transform-style: flat`, et
+     `plan-en-retrait` ne produirait alors strictement rien — sans la
+     moindre erreur nulle part. */
+  .plan {
+    position: relative;
+    display: flex;
+    min-height: 100svh;
+    overflow: hidden;
+    background-color: var(--fond);
+    perspective: 1400px;
+    perspective-origin: 50% var(--origine, 50%);
+  }
+
+  /* Le dernier plan d'une page ne peint pas son fond : ce qu'on aperçoit
+     quand il bascule, c'est le pied de page — la table nue sous la nappe. */
+  .plan[data-retombee] {
+    background-color: transparent;
+  }
+
+  .plan-nappe {
+    position: relative;
+    display: flex;
+    flex: 1;
+    transform-style: preserve-3d;
+    transform-origin: 50% var(--origine, 50%);
+    rotate: x calc(var(--pli, 0) * var(--angle));
+    backface-visibility: hidden;
+  }
+
+  /* À plat, on rend en 2D : un plan laissé en couche de composition rend le
+     texte légèrement mou, et c'est justement le plan qu'on est en train de
+     lire. Le seuil est à 0,11° — invisible. */
+  .plan[data-plat] .plan-nappe {
+    rotate: none;
+    transform-style: flat;
+  }
+
+  .plan-photo {
+    position: absolute;
+    inset: 0;
+    /* plan-en-retrait : la photo est en retrait, la plaque en avant. Elles
+       se décalent l'une par rapport à l'autre pendant le pli — de la
+       profondeur réelle, pas un décalage simulé au défilement. */
+    translate: 0 0 -46px;
+    scale: 1.05;
+  }
+
+  .plan-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--cadrage, 50% 100%);
+  }
+
+  .plan-corps {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 28px;
+    translate: 0 0 22px;
+    padding: 96px 20px 56px;
+    margin-inline: auto;
+    width: 100%;
+    max-width: var(--contenu-max);
+  }
+
+  @media (min-width: 768px) {
+    .plan-corps {
+      padding: 128px 40px 72px;
+    }
+  }
+
+  /* Sous 1024, la titraille rejoint la plaque et devient opaque.
+     Ce n'est pas un repli esthétique : sur un écran étroit, la plaque pousse
+     le titre hors de la bande protégée de la photo, et le titre y tombait à
+     2,52:1. Sur une surface, le contraste redevient celui de deux tokens.
+     C'est aussi le bon geste : le texte sur photo est ce qui se tient le
+     plus mal sur un petit écran. */
+  @media (max-width: 1023.98px) {
+    .plan-corps {
+      gap: 0;
+    }
+
+    .plan-titraille {
+      padding: 24px 24px 6px;
+      background-color: var(--surface);
+      background-image: var(--trame);
+      border-top: 1px solid var(--bordure);
+      border-radius: var(--radius) 0 0 0;
+    }
+
+    .plan-titraille + .plaque {
+      max-width: none;
+      padding-top: 16px;
+      border-top: 0;
+      border-radius: 0;
+    }
+  }
+
+  /* Deux colonnes seulement à partir de 1024.
+     À 768, retrancher 26rem de plaque et les marges ne laissait que 232 px
+     au titre : la titraille débordait de sa piste de 81 px, invisiblement,
+     parce que la section la rognait. Un titre en 9vw a besoin de place bien
+     après que l'écran soit devenu large. */
+  @media (min-width: 1024px) {
+    .plan-corps {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+      align-items: end;
+      gap: 48px;
+    }
+
+    .plan-corps[data-cote='droite'] {
+      grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    }
+
+    .plan-corps[data-cote='droite'] .plan-titraille {
+      order: 2;
+    }
+  }
+
+  .plan-titraille {
+    min-width: 0;
+  }
+
+  .plan-sur-titre {
+    display: block;
+    margin-bottom: 18px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--texte);
+  }
+
+  .plan-titre {
+    font-size: clamp(2.25rem, 8vw, 5.5rem);
+    max-width: 14ch;
+  }
+
+  /* --- bord-de-nappe --------------------------------------------------
+     Sans arête éclairée, un rotateX n'est pas un pli : c'est une
+     diapositive qui tourne. Le liseré et son ombre courte suivent l'angle. */
+  .plan-arete {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: var(--origine, 100%);
+    translate: 0 -50%;
+    height: 2px;
+    background-color: var(--accent);
+    opacity: calc(var(--pli-abs, 0) * 0.85);
+    pointer-events: none;
+  }
+
+  .plan-arete::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 2px;
+    height: 64px;
+    background-image: linear-gradient(to bottom, rgb(36 28 24 / 0.55), transparent);
+  }
+
+  /* --- la plaque : le texte courant, sur de l'argile opaque -----------
+     Opaque, et c'est le point : sur une plaque, le contraste est celui de
+     deux tokens, pas celui d'un texte posé sur une photo. */
+  .plaque {
+    min-width: 0;
+    max-width: var(--mesure);
+    padding: 26px 24px 28px;
+    background-color: var(--surface);
+    border-radius: var(--radius) 0 0 0;
+    border-top: 1px solid var(--bordure);
+  }
+
+  .plaque p + p {
+    margin-top: 14px;
+  }
+
+  .plaque-note {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  /* --- couvert-posé : les petites étiquettes -------------------------- */
+  .couverts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 22px;
+  }
+
+  .couvert {
+    padding: 7px 13px;
+    border: 1px solid var(--bordure);
+    background-color: var(--surface);
+    border-radius: 12px 0 0 0;
+    font-size: 0.8125rem;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .couvert[data-fort] {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  /* --- carte-dépliée --------------------------------------------------
+     Les lignes se déplient depuis une charnière haute. Même geste que la
+     signature, trois échelles plus bas.
+
+     L'état de repos est l'état visible : rien ici n'est masqué par défaut.
+     C'est le script qui pose `data-plie="attente"` sur les blocs encore
+     sous la ligne de flottaison, et l'observateur qui les repose. */
+  .deplie {
+    perspective: 900px;
+  }
+
+  .deplie > * {
+    transform-origin: 50% 0;
+  }
+
+  .deplie > [data-plie='attente'] {
+    opacity: 0;
+    rotate: x -75deg;
+  }
+
+  .deplie > [data-plie='pose'] {
+    opacity: 1;
+    rotate: x 0deg;
+    transition:
+      opacity 460ms ease-out,
+      rotate 620ms cubic-bezier(0.16, 0.84, 0.31, 1);
+    transition-delay: calc(var(--rang, 0) * 70ms);
+  }
+
+  /* Le même geste, en plus court, pour ce qui se pose plutôt que se déplie. */
+  .pose {
+    perspective: 900px;
+  }
+
+  .pose > [data-plie='attente'] {
+    opacity: 0;
+    rotate: x -28deg;
+    translate: 0 14px;
+  }
+
+  .pose > [data-plie='pose'] {
+    opacity: 1;
+    rotate: x 0deg;
+    translate: 0 0;
+    transition:
+      opacity 400ms ease-out,
+      rotate 520ms cubic-bezier(0.16, 0.84, 0.31, 1),
+      translate 520ms cubic-bezier(0.16, 0.84, 0.31, 1);
+    transition-delay: calc(var(--rang, 0) * 55ms);
+  }
+
+  /* --- en-tête --------------------------------------------------------
+     Elle ne colle pas. Sur un site plein cadre, une barre opaque permanente
+     contredit le parti pris, et un fond translucide au-dessus d'une photo
+     est exactement le `backdrop-filter` qu'on s'interdit. Elle ne survole
+     donc qu'un plan par page — celui du haut — dont la bande de tête est
+     cuite dans le fichier. */
+  .entete {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 20px;
+    margin-inline: auto;
+    width: 100%;
+    max-width: var(--contenu-max);
+  }
+
+  @media (min-width: 768px) {
+    .entete {
+      padding: 22px 40px;
+    }
+  }
+
+  .mot-symbole {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-family: var(--police-titre), Georgia, serif;
+    font-size: 1.25rem;
+    letter-spacing: 0.02em;
+    font-variation-settings:
+      'SOFT' 45,
+      'WONK' 1,
+      'opsz' 40;
+  }
+
+  .nav-liens {
+    display: none;
+    gap: 4px;
+  }
+
+  @media (min-width: 768px) {
+    .nav-liens {
+      display: flex;
+    }
+  }
+
+  .nav-lien {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 0.875rem;
+    letter-spacing: 0.06em;
+    color: var(--texte);
+  }
+
+  /* Ni l'état courant ni le survol ne passent à l'accent : la terre sur la
+     bande de tête d'une photo ne tient pas 4,5:1, et l'état courant est un
+     état permanent, pas un état de survol qu'on pourrait négliger. */
+  .nav-lien[aria-current='page'] {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--accent);
+  }
+
+  .nav-lien:hover {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+
+  .bouton-menu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border: 1px solid color-mix(in srgb, var(--texte) 35%, transparent);
+    border-radius: 12px 0 0 0;
+    color: var(--texte);
+  }
+
+  @media (min-width: 768px) {
+    .bouton-menu {
+      display: none;
+    }
+  }
+
+  .panneau {
+    position: absolute;
+    inset: 100% 20px auto;
+    z-index: 4;
+    padding: 8px;
+    background-color: var(--surface);
+    border: 1px solid var(--bordure);
+    border-radius: var(--radius) 0 0 0;
+    perspective: 700px;
+  }
+
+  /* Même geste que la carte dépliée, à l'échelle d'un menu. */
+  .panneau a {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 14px;
+    transform-origin: 50% 0;
+    opacity: 0;
+    rotate: x -70deg;
+  }
+
+  .panneau[data-pose='oui'] a {
+    opacity: 1;
+    rotate: x 0deg;
+    transition:
+      opacity 380ms ease-out,
+      rotate 480ms cubic-bezier(0.16, 0.84, 0.31, 1);
+    transition-delay: calc(var(--rang, 0) * 55ms);
+  }
+
+  .panneau a[aria-current='page'] {
+    color: var(--accent);
+  }
+
+  /* --- pied de page : la table nue ------------------------------------ */
+  .pied {
+    position: sticky;
+    bottom: 0;
+    z-index: 0;
+    background-color: var(--fond);
+    border-top: 1px solid var(--bordure);
+  }
+
+  .pied-corps {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding: 48px 20px 40px;
+    margin-inline: auto;
+    width: 100%;
+    max-width: var(--contenu-max);
+  }
+
+  @media (min-width: 768px) {
+    .pied-corps {
+      flex-direction: row;
+      justify-content: space-between;
+      padding: 64px 40px 48px;
+    }
+  }
+
+  .pied a {
+    color: var(--texte);
+  }
+
+  .pied a:hover {
+    color: var(--accent);
+  }
+
+  .pied-nav {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pied-nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* --- blocs de contenu sur argile ------------------------------------ */
+  .bloc {
+    position: relative;
+    z-index: 1;
+    padding-block: var(--section-y);
+    background-color: var(--fond);
+  }
+
+  .bloc-corps {
+    padding-inline: 20px;
+    margin-inline: auto;
+    width: 100%;
+    max-width: var(--contenu-max);
+  }
+
+  @media (min-width: 768px) {
+    .bloc-corps {
+      padding-inline: 40px;
+    }
+  }
+
+  /* --- la carte du jour ----------------------------------------------- */
+  .carte {
+    margin-top: 44px;
+    border-top: 1px solid var(--bordure);
+  }
+
+  .carte-ligne {
+    display: grid;
+    gap: 6px;
+    padding: 26px 0;
+    border-bottom: 1px solid var(--bordure);
+  }
+
+  @media (min-width: 768px) {
+    .carte-ligne {
+      grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+      gap: 32px;
+      align-items: baseline;
+    }
+  }
+
+  .carte-moment {
+    min-width: 0;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .carte-detail {
+    min-width: 0;
+    max-width: 52ch;
+  }
+
+  .carte-nom {
+    font-size: clamp(1.35rem, 3.4vw, 1.9rem);
+    margin-bottom: 6px;
+  }
+
+  .carte-notes {
+    display: grid;
+    gap: 12px;
+    margin-top: 32px;
+    max-width: 60ch;
+  }
+
+  /* --- réserver -------------------------------------------------------- */
+  .reserver-grille {
+    display: grid;
+    gap: 44px;
+  }
+
+  @media (min-width: 900px) {
+    .reserver-grille {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+      gap: 64px;
+      align-items: start;
+    }
+  }
+
+  .demo {
+    margin-top: 22px;
+    padding: 14px 16px;
+    max-width: 52ch;
+    border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+    border-radius: var(--radius) 0 0 0;
+    color: var(--accent);
+    font-size: 0.9375rem;
+  }
+
+  .formulaire {
+    display: grid;
+    gap: 18px;
+    margin-top: 30px;
+    max-width: 34rem;
+    perspective: 900px;
+  }
+
+  .champ {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .champ label {
+    font-size: 0.8125rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .champ input {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    background-color: var(--surface);
+    border: 1px solid var(--bordure);
+    border-radius: var(--radius) 0 0 0;
+    color: var(--texte);
+    font: inherit;
+  }
+
+  .champ input::placeholder {
+    color: color-mix(in srgb, var(--muted) 78%, transparent);
+  }
+
+  .champ input:disabled {
+    cursor: not-allowed;
+    opacity: 0.75;
+  }
+
+  .bouton {
+    min-height: 48px;
+    padding: 0 22px;
+    background-color: var(--surface);
+    border: 1px solid var(--bordure);
+    border-radius: var(--radius) 0 0 0;
+    color: var(--muted);
+    font: inherit;
+    letter-spacing: 0.04em;
+  }
+
+  .bouton:disabled {
+    cursor: not-allowed;
+  }
+
+  .filet {
+    border: 0;
+    border-top: 1px solid var(--bordure);
+  }
+
+  .lien-texte {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
+  }
+
+  .lien-texte:hover {
+    color: var(--texte);
+  }
+
+  /* Cible tactile pour les liens isolés dans une plaque ou un pied. */
+  .lien-touche {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .evitement {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 10;
+  }
+
+  .evitement:focus {
+    left: 8px;
+    top: 8px;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    background-color: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius) 0 0 0;
+  }
+}
+
+/* Hors couche, et c'est le seul : celui-là doit tout écraser.
+   L'utilisateur a demandé moins de mouvement — on coupe, on n'atténue pas. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .plan-nappe {
+    rotate: none !important;
+    transform-style: flat !important;
+  }
+
+  .plan-photo {
+    translate: none !important;
+    scale: 1 !important;
+  }
+
+  .plan-corps {
+    translate: none !important;
+  }
+
+  .plan-arete {
+    display: none !important;
+  }
+
+  .deplie > *,
+  .pose > *,
+  .panneau a {
+    opacity: 1 !important;
+    rotate: none !important;
+    translate: none !important;
+    transition: none !important;
+  }
+}
