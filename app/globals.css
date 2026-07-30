@@ -227,9 +227,22 @@
        se décalent l'une par rapport à l'autre pendant le pli — de la
        profondeur réelle, pas un décalage simulé au défilement. */
     translate: 0 0 -80px;
-    /* Compense exactement le rétrécissement dû à la fuite —
-       fuite / (fuite + z) = 900/980 = 0,918 — plus une marge de sécurité. */
-    scale: 1.11;
+    /* Invariant du plan : LA PHOTO COUVRE LA NAPPE, À TOUT ANGLE.
+       Ce que l'on doit apercevoir entre deux plans, c'est l'argile HORS du
+       plan — jamais une bande à l'intérieur.
+
+       Compenser la seule fuite au repos (900/980 = 0,918, soit 1,11) ne
+       suffit pas : sous rotation, la photo étant plus loin que le plan,
+       elle rétrécit davantage que lui et son arête côté charnière rentre
+       dans le cadre. Mesuré : il faut 1,275 à 44°.
+
+       Mais figer 1,28 rognerait 28 % de CHAQUE photo en permanence — y
+       compris la bande de protection cuite en tête, celle qui tient le
+       contraste de l'en-tête. L'échelle suit donc l'angle. Le besoin est
+       quasi linéaire en |pli| (1,11 → 1,275), d'où ces deux nombres, avec
+       une marge d'un point. Au repos on est à 1,12, comme avant ; les 30 %
+       n'arrivent qu'au plan complètement replié, que personne ne lit. */
+    scale: calc(1.12 + var(--pli-abs, 0) * 0.18);
   }
 
   /* La face qui se replie tourne le dos à la lumière et s'assombrit.
@@ -259,7 +272,11 @@
     flex-direction: column;
     justify-content: flex-end;
     gap: 28px;
-    translate: 0 0 18px;
+    /* Le corps reste sur le plan de la nappe. En `translateZ` positif il
+       était agrandi de 2 % par la fuite, donc débordait de 9 px de chaque
+       côté — et son texte pouvait se retrouver au-delà de l'arête du pli,
+       posé sur l'argile nue. La profondeur de `plan-en-retrait` est portée
+       par la photo seule, qui en a 80. */
     padding: 96px 20px 56px;
     margin-inline: auto;
     width: 100%;
