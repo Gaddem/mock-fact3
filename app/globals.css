@@ -143,15 +143,22 @@
     transform-style: preserve-3d;
     transform-origin: 50% var(--origine, 50%);
     rotate: x calc(var(--pli, 0) * var(--angle));
-    backface-visibility: hidden;
   }
 
-  /* À plat, on rend en 2D : un plan laissé en couche de composition rend le
-     texte légèrement mou, et c'est justement le plan qu'on est en train de
-     lire. Le seuil est à 0,11° — invisible. */
+  /* Au repos on retire la rotation, et rien d'autre.
+     `transform-style` ne bascule PAS entre `flat` et `preserve-3d` : sous
+     `flat`, le `translateZ` de la photo est ignoré et elle rend à 1,05 ;
+     sous `preserve-3d`, la perspective la ramène à 1,016. Basculer l'un
+     pour l'autre ferait sauter la photo de 3,4 % au moment précis où le pli
+     s'engage.
+
+     Pas de `backface-visibility: hidden` non plus, et pas de `will-change` :
+     l'angle est plafonné à 22°, aucune face ne se retourne jamais, et ces
+     deux propriétés n'apportaient donc rien — sinon de forcer une couche de
+     composition plein écran sur un élément qui, la plupart du temps, ne
+     bouge pas. */
   .plan[data-plat] .plan-nappe {
     rotate: none;
-    transform-style: flat;
   }
 
   .plan-photo {

@@ -48,8 +48,8 @@ export function Plan({
     const cadre = section.current
     if (!cadre || mouvementReduit()) return
 
-    const nappe = cadre.querySelector<HTMLElement>('.plan-nappe')
     let dernier = Number.NaN
+    let detacher: (() => void) | null = null
 
     const ecrire = () => {
       // Arrondi avant comparaison : sans ça la valeur change à chaque frame
@@ -70,17 +70,36 @@ export function Plan({
       else cadre.removeAttribute('data-plat')
     }
 
-    return abonnerEnVue(cadre, ecrire, (actif) => {
-      // `will-change` posé à l'abonnement et retiré au désabonnement : cinq
-      // plans plein écran laissés en couche de composition permanente, c'est
-      // autant de mémoire GPU immobilisée pour rien.
-      if (nappe) nappe.style.willChange = actif ? 'transform' : ''
-      if (actif) return
-      dernier = Number.NaN
-      cadre.style.setProperty('--pli', '0')
-      cadre.style.setProperty('--pli-abs', '0')
-      cadre.setAttribute('data-plat', '')
-    })
+    const brancher = () => {
+      detacher = abonnerEnVue(cadre, ecrire, (actif) => {
+        if (actif) return
+        dernier = Number.NaN
+        cadre.style.setProperty('--pli', '0')
+        cadre.style.setProperty('--pli-abs', '0')
+        cadre.setAttribute('data-plat', '')
+      })
+    }
+
+    /**
+     * Le pli n'entre en scène qu'une fois la page peinte.
+     *
+     * Tant qu'il n'est pas branché, un plan est une section ordinaire : pas
+     * de rotation, donc pas de couche de composition. Brancher pendant
+     * l'hydratation revenait à promouvoir deux éléments plein écran au
+     * moment exact où le navigateur décode l'image prioritaire — et une
+     * couche promue à cet instant-là peut sortir vide, jusqu'à ce qu'un
+     * défilement force le repaint.
+     */
+    if (document.readyState === 'complete') {
+      brancher()
+    } else {
+      window.addEventListener('load', brancher, { once: true })
+    }
+
+    return () => {
+      window.removeEventListener('load', brancher)
+      detacher?.()
+    }
   }, [])
 
   return (
