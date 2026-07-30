@@ -49,7 +49,17 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${fraunces.variable} ${sora.variable}`}>
+    /* `data-scroll-behavior` n'est pas décoratif : sans lui, Next laisse le
+       `scroll-behavior: smooth` de la feuille de style s'appliquer à son
+       propre retour en haut de page. Le `scrollTo` devient alors une
+       animation de plusieurs milliers de pixels, et l'on atterrit au milieu
+       de la nouvelle page — sur un site de sections pleine hauteur, souvent
+       devant un plan dont l'image est encore différée. */
+    <html
+      lang="fr"
+      data-scroll-behavior="smooth"
+      className={`${fraunces.variable} ${sora.variable}`}
+    >
       <body>
         <a href="#contenu" className="evitement">
           Aller au contenu

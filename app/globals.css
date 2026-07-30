@@ -157,6 +157,12 @@
   .plan-photo {
     position: absolute;
     inset: 0;
+    /* Le dernier plan d'une page ne peint pas son fond, pour que sa bascule
+       découvre le pied de page. Tant que son image n'est pas décodée, on
+       verrait donc le pied à travers toute la section. Cet aplat comble le
+       trou sans rien coûter à la retombée : il est DANS la nappe, il bascule
+       avec elle, et ce qui se découvre reste bien le pied de page. */
+    background-color: var(--fond);
     /* plan-en-retrait : la photo est en retrait, la plaque en avant. Elles
        se décalent l'une par rapport à l'autre pendant le pli — de la
        profondeur réelle, pas un décalage simulé au défilement. */
