@@ -45,8 +45,20 @@ export function Deplie({ variante = 'deplie', className, children }: Props) {
       enfant.style.setProperty('--rang', String(Math.min(8, index - premier)))
       enfant.dataset.plie = 'attente'
       nettoyages.push(
-        revelerEnVue(enfant, () => {
+        revelerEnVue(enfant, (instantane) => {
+          // Le filet retire l'attribut au lieu de poser l'état d'arrivée :
+          // sans attribut, il ne reste plus ni état de départ ni transition,
+          // donc plus rien à exécuter pour que le bloc soit visible.
+          if (instantane) {
+            delete enfant.dataset.plie
+            return
+          }
           enfant.dataset.plie = 'pose'
+          // Une fois la transition finie, on retire l'attribut : le bloc
+          // n'est plus tenu par aucune règle, il est à son état naturel pour
+          // de bon. Sans ça, une transition interrompue le laisserait sur sa
+          // valeur de départ, donc invisible.
+          setTimeout(() => delete enfant.dataset.plie, 1400)
         }),
       )
     })

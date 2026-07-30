@@ -101,8 +101,35 @@ export function abonnerEnVue(
  * se désabonne dès que l'élément est passé — il ne repasse jamais à
  * l'invisible.
  */
-const rappels = new WeakMap<Element, () => void>()
+type Rappel = (instantane: boolean) => void
+
+const rappels = new WeakMap<Element, Rappel>()
+const minuteries = new WeakMap<Element, ReturnType<typeof setTimeout>>()
 let observateurEntree: IntersectionObserver | null = null
+
+/**
+ * Sort un élément de son état d'attente, une fois pour toutes.
+ *
+ * `instantane` distingue les deux chemins : l'observateur laisse jouer la
+ * transition, le filet de sécurité l'écarte. Un filet qui se contenterait de
+ * lancer la transition ne garantirait rien — c'est précisément quand rien ne
+ * s'anime qu'on a besoin de lui.
+ */
+function reveler(cible: Element, instantane: boolean) {
+  const rappel = rappels.get(cible)
+  if (!rappel) return
+
+  rappels.delete(cible)
+  observateurEntree?.unobserve(cible)
+
+  const minuterie = minuteries.get(cible)
+  if (minuterie !== undefined) {
+    clearTimeout(minuterie)
+    minuteries.delete(cible)
+  }
+
+  rappel(instantane)
+}
 
 /**
  * Filet de sécurité de l'entrée en scène.
@@ -115,35 +142,39 @@ let observateurEntree: IntersectionObserver | null = null
  *
  * Passé ce délai, on pose l'état d'arrivée quoi qu'il arrive. On perd
  * l'effet, jamais le contenu.
+ *
+ * Le délai est court volontairement : une entrée en scène normale se joue
+ * dans les cent millisecondes qui suivent le passage de l'observateur, et un
+ * plein écran resté vide a l'air cassé bien avant deux secondes.
  */
-const FILET = 2500
+const FILET = 1500
 
-export function revelerEnVue(element: Element, quand: () => void) {
+export function revelerEnVue(element: Element, quand: Rappel) {
   observateurEntree ??= new IntersectionObserver(
     (entrees) => {
       for (const entree of entrees) {
-        if (!entree.isIntersecting) continue
-        reveler(entree.target)
+        if (entree.isIntersecting) reveler(entree.target, false)
       }
     },
     { rootMargin: '0px 0px -10% 0px' },
   )
 
-  const reveler = (cible: Element) => {
-    const rappel = rappels.get(cible)
-    if (!rappel) return
-    rappels.delete(cible)
-    observateurEntree?.unobserve(cible)
-    clearTimeout(minuterie)
-    rappel()
-  }
-
   rappels.set(element, quand)
   observateurEntree.observe(element)
-  const minuterie = setTimeout(() => reveler(element), FILET)
+  // La minuterie va dans une WeakMap et non dans une variable de portée :
+  // l'observateur est créé une seule fois, et sa fermeture ne connaîtrait
+  // alors que la minuterie du tout premier élément observé. Chaque révélation
+  // annulerait le filet d'un autre — celui-là précisément qui en aurait
+  // besoin, puisqu'il n'est jamais passé devant l'observateur.
+  minuteries.set(
+    element,
+    setTimeout(() => reveler(element, true), FILET),
+  )
 
   return () => {
-    clearTimeout(minuterie)
+    const minuterie = minuteries.get(element)
+    if (minuterie !== undefined) clearTimeout(minuterie)
+    minuteries.delete(element)
     rappels.delete(element)
     observateurEntree?.unobserve(element)
   }

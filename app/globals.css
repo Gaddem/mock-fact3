@@ -349,14 +349,21 @@
     transform-origin: 50% 0;
   }
 
+  /* L'état d'arrivée n'est PAS une règle concurrente qui pose des valeurs
+     finales : c'est l'absence de l'état de départ. `pose` ne fait qu'ajouter
+     la transition, et l'élément revient à ses valeurs naturelles.
+
+     La différence n'est pas cosmétique. Avec deux règles qui s'opposent, un
+     bloc dont la transition ne s'exécute pas — onglet non composité, page
+     quittée en cours d'animation — reste bloqué sur la valeur de départ,
+     donc invisible, définitivement et sans erreur. Ici, tout ce qui peut
+     échouer laisse le bloc visible. */
   .deplie > [data-plie='attente'] {
     opacity: 0;
     rotate: x -75deg;
   }
 
   .deplie > [data-plie='pose'] {
-    opacity: 1;
-    rotate: x 0deg;
     transition:
       opacity 460ms ease-out,
       rotate 620ms cubic-bezier(0.16, 0.84, 0.31, 1);
@@ -375,9 +382,6 @@
   }
 
   .pose > [data-plie='pose'] {
-    opacity: 1;
-    rotate: x 0deg;
-    translate: 0 0;
     transition:
       opacity 400ms ease-out,
       rotate 520ms cubic-bezier(0.16, 0.84, 0.31, 1),
@@ -495,17 +499,27 @@
     min-height: 48px;
     padding: 0 14px;
     transform-origin: 50% 0;
-    opacity: 0;
-    rotate: x -70deg;
   }
 
-  .panneau[data-pose='oui'] a {
-    opacity: 1;
-    rotate: x 0deg;
-    transition:
-      opacity 380ms ease-out,
-      rotate 480ms cubic-bezier(0.16, 0.84, 0.31, 1);
-    transition-delay: calc(var(--rang, 0) * 55ms);
+  /* Une animation sans `fill-mode`, et non une transition entre deux règles.
+     Hors de sa durée, l'élément est à son état naturel : visible. Si
+     l'animation ne joue pas — moteur, onglet non composité, mouvement
+     réduit — le menu est simplement là, d'un coup. Un menu de navigation
+     invisible mais cliquable serait pire que pas d'animation du tout.
+
+     Pas de décalage entre les liens non plus : sans `backwards`, un délai
+     laisse l'élément visible puis le fait sauter à l'état plié au démarrage.
+     Quatre liens qui se déplient ensemble, c'est le même geste et aucun
+     clignotement. */
+  .panneau a {
+    animation: menu-deplie 420ms cubic-bezier(0.16, 0.84, 0.31, 1);
+  }
+
+  @keyframes menu-deplie {
+    from {
+      opacity: 0;
+      rotate: x -70deg;
+    }
   }
 
   .panneau a[aria-current='page'] {
@@ -780,5 +794,6 @@
     rotate: none !important;
     translate: none !important;
     transition: none !important;
+    animation: none !important;
   }
 }

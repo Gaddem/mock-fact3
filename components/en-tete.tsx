@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Lien } from './lien'
 
 const PAGES = [
@@ -25,25 +25,6 @@ export function EnTete() {
   const chemin = usePathname()
   const [ouvert, setOuvert] = useState(false)
   const panneau = useRef<HTMLElement>(null)
-
-  /**
-   * Le panneau est monté plié, puis déplié.
-   *
-   * Le dépliage n'est pas un `animation-fill-mode` : une animation qui ne se
-   * déclencherait pas laisserait un menu invisible mais cliquable. C'est une
-   * transition, et l'état de repos reste l'état visible.
-   *
-   * La lecture de géométrie n'est pas superflue : elle force le calcul du
-   * style de départ du nœud tout juste inséré. Sans elle, le navigateur voit
-   * les deux états dans la même passe et ne transitionne pas. Le faire ici
-   * plutôt que dans un `requestAnimationFrame` évite de dépendre d'un frame
-   * qui peut ne jamais venir.
-   */
-  const armer = useCallback((noeud: HTMLDivElement | null) => {
-    if (!noeud) return
-    noeud.getBoundingClientRect()
-    noeud.dataset.pose = 'oui'
-  }, [])
 
   useEffect(() => {
     if (!ouvert) return
@@ -93,14 +74,13 @@ export function EnTete() {
       </button>
 
       {ouvert ? (
-        <div className="panneau" id="menu-mobile" ref={armer}>
-          {PAGES.map((page, rang) => (
+        <div className="panneau" id="menu-mobile">
+          {PAGES.map((page) => (
             <Lien
               key={page.href}
               href={page.href}
               aria-current={courante(page.href)}
               onClick={() => setOuvert(false)}
-              style={{ '--rang': rang } as React.CSSProperties}
             >
               {page.libelle}
             </Lien>
