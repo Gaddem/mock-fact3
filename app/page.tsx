@@ -1,5 +1,4 @@
 import { Plan } from '@/components/plan'
-import { Deplie } from '@/components/deplie'
 import { Lien } from '@/components/lien'
 import vallee from '@/public/images/vallee-brumeuse.jpg'
 import table from '@/public/images/table-dressee.jpg'
@@ -39,13 +38,13 @@ export default function Accueil() {
             Pas de tables séparées, pas de carte. Une grande planche, douze chaises dépareillées, et
             le même menu pour tout le monde — celui du jour.
           </p>
-          <Deplie variante="pose" className="couverts">
+          <div className="couverts">
             <span className="couvert">12 couverts</span>
             <span className="couvert">1 service</span>
             <span className="couvert" data-fort="">
               42&nbsp;€
             </span>
-          </Deplie>
+          </div>
         </div>
       </Plan>
 

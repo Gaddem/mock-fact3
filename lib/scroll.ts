@@ -202,3 +202,49 @@ export function avanceePli(element: Element, course = 0.6) {
   const ecart = (hauteur / 2 - (boite.top + boite.height / 2)) / hauteur
   return Math.min(1, Math.max(-1, ecart / course))
 }
+
+const borne = (valeur: number) => Math.min(1, Math.max(0, valeur))
+
+/**
+ * Les trois temps d'un plan : il se déplie, il tient, il se replie.
+ *
+ * Le plan est plus haut que l'écran et sa scène y est épinglée. Tant que
+ * l'épingle tient, la scène ne bouge pas : c'est là que le contenu entre,
+ * face à l'utilisateur, sur un plan parfaitement à plat.
+ *
+ * Rien n'est confisqué. On ne retient pas la molette, on ne détourne pas le
+ * clavier, la barre de défilement reste franche : c'est le contenu qui tient
+ * en place pendant que la page défile, pas le défilement qu'on empêche.
+ *
+ * Les deux bornes ne sont pas des constantes : elles se déduisent de la
+ * géométrie réelle. `depliee` est l'instant où le haut du plan atteint le
+ * haut de l'écran — l'épingle prend. `repliee` est celui où son bas atteint
+ * le bas de l'écran — l'épingle lâche. Un plan plus court ou plus long
+ * s'accommode donc tout seul.
+ */
+export function avanceeSequence(element: Element) {
+  const boite = element.getBoundingClientRect()
+  const ecran = window.innerHeight
+  const total = boite.height + ecran
+  if (total <= 0) return { pli: 0, entree: 1 }
+
+  const t = (ecran - boite.top) / total
+  const depliee = ecran / total
+  const repliee = boite.height / total
+  const palier = repliee - depliee
+
+  // Plan pas plus haut que l'écran (la 404) : pas de palier, pas d'entrée
+  // échelonnée, on retombe sur un pli simple.
+  if (palier < 0.02) return { pli: Math.min(1, Math.max(-1, (t - 0.5) * 4)), entree: 1 }
+
+  const pli =
+    t < depliee
+      ? -(1 - borne(t / depliee))
+      : t > repliee
+        ? borne((t - repliee) / (1 - repliee))
+        : 0
+
+  // Le contenu entre pendant la première moitié du palier ; le reste est du
+  // temps de lecture, sans rien qui bouge.
+  return { pli, entree: borne((t - depliee) / (palier * 0.5)) }
+}

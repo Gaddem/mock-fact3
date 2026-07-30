@@ -39,6 +39,12 @@
   /* Perspective courte : c'est elle, plus que l'angle, qui donne la
      profondeur. À 1400 px la fuite est presque isométrique. */
   --fuite: 900px;
+
+  /* Réserve de défilement d'un plan. Ce qui dépasse de l'écran est le temps
+     pendant lequel la scène reste épinglée, face à l'utilisateur : le pli est
+     fini, le contenu entre, puis on lit. Rien n'est confisqué — on défile
+     normalement, c'est le contenu qui tient en place. */
+  --course-plan: 165svh;
 }
 
 @theme inline {
@@ -129,10 +135,21 @@
      `overflow` autre que `visible` force `transform-style: flat`, et
      `plan-en-retrait` ne produirait alors strictement rien — sans la
      moindre erreur nulle part. */
+  /* Le plan, c'est la RÉSERVE de défilement. Il ne clippe pas et ne porte
+     aucune perspective : c'est la scène, épinglée dedans, qui fait tout.
+     Les deux ne peuvent pas être le même élément — un `overflow` autre que
+     `visible` sur l'ancêtre d'un élément collant en fait un conteneur de
+     défilement, et l'épingle ne tient plus. */
   .plan {
     position: relative;
+    height: var(--course-plan);
+  }
+
+  .plan-scene {
+    position: sticky;
+    top: 0;
     display: flex;
-    min-height: 100svh;
+    height: 100svh;
     overflow: hidden;
     background-color: var(--fond);
     perspective: var(--fuite);
@@ -141,8 +158,20 @@
 
   /* Le dernier plan d'une page ne peint pas son fond : ce qu'on aperçoit
      quand il bascule, c'est le pied de page — la table nue sous la nappe. */
-  .plan[data-retombee] {
+  .plan[data-retombee] .plan-scene {
     background-color: transparent;
+  }
+
+  /* La 404 n'a pas de séquence : un seul plan, pas de réserve, pas d'épingle. */
+  .plan[data-simple] {
+    height: auto;
+    min-height: 100svh;
+  }
+
+  .plan[data-simple] .plan-scene {
+    position: static;
+    height: auto;
+    min-height: 100svh;
   }
 
   .plan-nappe {
@@ -279,6 +308,38 @@
 
   .plan-titraille {
     min-width: 0;
+  }
+
+  /* --- l'entrée sur le palier ------------------------------------------
+     Le plan est à plat, face à l'utilisateur ; les éléments arrivent l'un
+     après l'autre, chacun sur sa tranche de la course.
+
+     Piloté par une variable continue, pas par une transition : il n'y a rien
+     qui puisse rester en route. Et `--entree` vaut 1 par défaut — sans JS,
+     en mouvement réduit, ou si le plan n'est jamais observé, tout est là. */
+  .plan-sur-titre,
+  .plan-titre,
+  .plan-corps > .plaque,
+  .plan-corps .couverts {
+    --paru: clamp(0, calc((var(--entree, 1) - var(--rang, 0) * 0.17) / 0.36), 1);
+    opacity: var(--paru);
+    translate: 0 calc((1 - var(--paru)) * 20px);
+  }
+
+  .plan-sur-titre {
+    --rang: 0;
+  }
+
+  .plan-titre {
+    --rang: 1;
+  }
+
+  .plan-corps > .plaque {
+    --rang: 2;
+  }
+
+  .plan-corps .couverts {
+    --rang: 3;
   }
 
   .plan-sur-titre {
@@ -798,6 +859,27 @@
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  /* Pas de réserve, pas d'épingle : une suite de sections ordinaires. Une
+     scène qui tient en place pendant qu'on défile reste du mouvement. */
+  .plan {
+    height: auto !important;
+    min-height: 100svh;
+  }
+
+  .plan-scene {
+    position: static !important;
+    height: auto !important;
+    min-height: 100svh;
+  }
+
+  .plan-sur-titre,
+  .plan-titre,
+  .plan-corps > .plaque,
+  .plan-corps .couverts {
+    opacity: 1 !important;
+    translate: none !important;
   }
 
   .plan-nappe {

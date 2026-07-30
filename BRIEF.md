@@ -121,9 +121,15 @@ d'avance : sur un site entièrement composé de texte sur photographie, la marge
 demi-points sans prévenir, et c'est toujours le gris secondaire qui casse en premier. Le projet 2
 l'a appris en fin de course ; ici c'est posé au départ.
 
-**Layout — séquence de sections pleine hauteur.** Chaque page est une suite de plans
-`min-height: 100svh` (pas `vh` : la barre d'URL mobile), enchaînés sans espace. Pas de
-`scroll-snap` : il confisque la molette et se bat avec la lecture. La grille intérieure d'un plan
+**Layout — séquence de sections pleine hauteur, en trois temps.** Chaque plan dispose d'une
+réserve de défilement de `165svh` dans laquelle sa scène (`100svh`, pas `vh` : la barre d'URL
+mobile) est **épinglée**. Il se déplie, il tient face au lecteur pendant que le contenu entre
+élément par élément, puis il se replie et cède la place au suivant.
+
+Toujours pas de `scroll-snap`, et surtout aucune capture de la molette : on ne retient pas le
+défilement, on ne détourne pas le clavier, la barre de défilement reste franche. C'est le
+**contenu** qui tient en place pendant que la page défile — la seule façon d'obtenir cet arrêt
+sans enfreindre « rien ne bloque ». La grille intérieure d'un plan
 est simple — photographie au fond, une plaque de texte ancrée à un bord, une étiquette. C'est la
 composition qui varie d'un plan à l'autre, pas le gabarit.
 

@@ -2,7 +2,7 @@
 
 import Image, { type StaticImageData } from 'next/image'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { abonnerEnVue, avanceePli, mouvementReduit } from '@/lib/scroll'
+import { abonnerEnVue, avanceeSequence, mouvementReduit } from '@/lib/scroll'
 
 type Props = {
   photo: StaticImageData
@@ -51,31 +51,45 @@ export function Plan({
     let dernier = Number.NaN
     let detacher: (() => void) | null = null
 
+    let derniereEntree = Number.NaN
+
     const ecrire = () => {
+      const mesure = avanceeSequence(cadre)
       // Arrondi avant comparaison : sans ça la valeur change à chaque frame
       // par le dernier chiffre, et la garde ne sert à rien. Une écriture de
       // style invalide le style même quand la valeur est identique.
-      const pli = Math.round(avanceePli(cadre) * 500) / 500
-      if (pli === dernier) return
-      dernier = pli
+      const pli = Math.round(mesure.pli * 500) / 500
+      const entree = Math.round(mesure.entree * 200) / 200
 
-      cadre.style.setProperty('--pli', String(pli))
-      cadre.style.setProperty('--pli-abs', String(Math.abs(pli)))
-      // La charnière est l'arête que le plan partage avec son voisin : celle
-      // du bas quand il sort par le haut, celle du haut quand il arrive.
-      // Le basculement de repère se fait à pli nul, donc sans saut visible.
-      cadre.style.setProperty('--origine', pli >= 0 ? '100%' : '0%')
+      if (pli !== dernier) {
+        dernier = pli
+        cadre.style.setProperty('--pli', String(pli))
+        cadre.style.setProperty('--pli-abs', String(Math.abs(pli)))
+        // La charnière est l'arête que le plan partage avec son voisin :
+        // celle du bas quand il sort par le haut, celle du haut quand il
+        // arrive. Le basculement de repère se fait à pli nul, donc sans saut.
+        cadre.style.setProperty('--origine', pli >= 0 ? '100%' : '0%')
 
-      if (Math.abs(pli) < 0.005) cadre.setAttribute('data-plat', '')
-      else cadre.removeAttribute('data-plat')
+        if (Math.abs(pli) < 0.005) cadre.setAttribute('data-plat', '')
+        else cadre.removeAttribute('data-plat')
+      }
+
+      if (entree !== derniereEntree) {
+        derniereEntree = entree
+        cadre.style.setProperty('--entree', String(entree))
+      }
     }
 
     const brancher = () => {
       detacher = abonnerEnVue(cadre, ecrire, (actif) => {
         if (actif) return
         dernier = Number.NaN
+        derniereEntree = Number.NaN
         cadre.style.setProperty('--pli', '0')
         cadre.style.setProperty('--pli-abs', '0')
+        // On laisse le contenu visible en quittant les parages : un plan
+        // hors champ qui garderait une entrée à zéro reviendrait vide.
+        cadre.style.setProperty('--entree', '1')
         cadre.setAttribute('data-plat', '')
       })
     }
@@ -104,31 +118,33 @@ export function Plan({
 
   return (
     <section ref={section} className="plan" {...(retombee ? { 'data-retombee': '' } : {})}>
-      <div className="plan-nappe">
-        <div className="plan-photo">
-          <Image
-            src={photo}
-            alt={alt}
-            fill
-            sizes="100vw"
-            priority={priorite}
-            style={cadrage ? ({ '--cadrage': cadrage } as React.CSSProperties) : undefined}
-          />
-        </div>
-
-        <div className="plan-corps" data-cote={cote}>
-          <div className="plan-titraille">
-            {surTitre ? <span className="plan-sur-titre">{surTitre}</span> : null}
-            {premier ? (
-              <h1 className="plan-titre">{titre}</h1>
-            ) : (
-              <h2 className="plan-titre">{titre}</h2>
-            )}
+      <div className="plan-scene">
+        <div className="plan-nappe">
+          <div className="plan-photo">
+            <Image
+              src={photo}
+              alt={alt}
+              fill
+              sizes="100vw"
+              priority={priorite}
+              style={cadrage ? ({ '--cadrage': cadrage } as React.CSSProperties) : undefined}
+            />
           </div>
-          {children}
-        </div>
 
-        <div className="plan-arete" aria-hidden="true" />
+          <div className="plan-corps" data-cote={cote}>
+            <div className="plan-titraille">
+              {surTitre ? <span className="plan-sur-titre">{surTitre}</span> : null}
+              {premier ? (
+                <h1 className="plan-titre">{titre}</h1>
+              ) : (
+                <h2 className="plan-titre">{titre}</h2>
+              )}
+            </div>
+            {children}
+          </div>
+
+          <div className="plan-arete" aria-hidden="true" />
+        </div>
       </div>
     </section>
   )
