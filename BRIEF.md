@@ -122,9 +122,17 @@ demi-points sans prévenir, et c'est toujours le gris secondaire qui casse en pr
 l'a appris en fin de course ; ici c'est posé au départ.
 
 **Layout — séquence de sections pleine hauteur, en trois temps.** Chaque plan dispose d'une
-réserve de défilement de `165svh` dans laquelle sa scène (`100svh`, pas `vh` : la barre d'URL
+réserve de défilement de `215svh` dans laquelle sa scène (`100svh`, pas `vh` : la barre d'URL
 mobile) est **épinglée**. Il se déplie, il tient face au lecteur pendant que le contenu entre
 élément par élément, puis il se replie et cède la place au suivant.
+
+L'entrée ne prend qu'un quart du palier : le reste — près d'un écran de défilement — est du temps
+de lecture pur, tout affiché, rien qui bouge. C'est ce rapport, et non la durée de l'entrée, qui
+règle l'impression de lenteur.
+
+**Le premier plan d'une page échappe à l'entrée échelonnée.** Il est déjà à plat quand on arrive :
+il n'y a pas de pli à attendre, donc rien qui justifie de faire attendre le texte. On lit dès le
+premier pixel.
 
 Toujours pas de `scroll-snap`, et surtout aucune capture de la molette : on ne retient pas le
 défilement, on ne détourne pas le clavier, la barre de défilement reste franche. C'est le

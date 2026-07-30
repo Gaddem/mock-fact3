@@ -179,31 +179,17 @@ export function revelerEnVue(element: Element, quand: Rappel) {
   }
 }
 
-/**
- * Avancée du pli d'un plan, de −1 à 1.
- *
- * 0 quand le plan est centré : c'est celui qu'on lit, il est à plat.
- * Positif quand il est monté au-dessus du centre — il sort par le haut et
- * bascule autour de son arête basse. Négatif quand il arrive par le bas.
- *
- * L'écart se rapporte à la hauteur de l'ÉCRAN, jamais à celle du plan :
- * rapportée à l'élément, la course se termine alors qu'il dépasse à peine du
- * cadre, et l'effet est calculé, écrit, et jamais vu.
- *
- * `course` est courte à dessein. Le pli atteint son amplitude quand le plan
- * s'est décalé de six dixièmes d'écran — il est alors encore visible d'un
- * bon quart. Une course longue étale le geste sur une plage qu'on ne
- * traverse jamais entièrement : l'angle reste petit tout le temps où on le
- * regarde.
- */
-export function avanceePli(element: Element, course = 0.6) {
-  const boite = element.getBoundingClientRect()
-  const hauteur = window.innerHeight
-  const ecart = (hauteur / 2 - (boite.top + boite.height / 2)) / hauteur
-  return Math.min(1, Math.max(-1, ecart / course))
-}
-
 const borne = (valeur: number) => Math.min(1, Math.max(0, valeur))
+
+/**
+ * Part du palier consacrée à l'entrée du contenu.
+ *
+ * Le reste — les trois quarts — est du temps de lecture : le plan tient face
+ * au lecteur, tout est affiché, rien ne bouge. C'est ce rapport, et non la
+ * durée de l'entrée, qui règle l'impression de lenteur : allonger la réserve
+ * sans le baisser rendrait aussi l'apparition du texte plus paresseuse.
+ */
+const PART_ENTREE = 0.26
 
 /**
  * Les trois temps d'un plan : il se déplie, il tient, il se replie.
@@ -244,7 +230,5 @@ export function avanceeSequence(element: Element) {
         ? borne((t - repliee) / (1 - repliee))
         : 0
 
-  // Le contenu entre pendant la première moitié du palier ; le reste est du
-  // temps de lecture, sans rien qui bouge.
-  return { pli, entree: borne((t - depliee) / (palier * 0.5)) }
+  return { pli, entree: borne((t - depliee) / (palier * PART_ENTREE)) }
 }

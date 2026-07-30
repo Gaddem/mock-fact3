@@ -43,8 +43,12 @@
   /* Réserve de défilement d'un plan. Ce qui dépasse de l'écran est le temps
      pendant lequel la scène reste épinglée, face à l'utilisateur : le pli est
      fini, le contenu entre, puis on lit. Rien n'est confisqué — on défile
-     normalement, c'est le contenu qui tient en place. */
-  --course-plan: 165svh;
+     normalement, c'est le contenu qui tient en place.
+
+     C'est le seul réglage à toucher pour rendre la séquence plus lente ou
+     plus rapide : le partage entre entrée et temps de lecture, lui, est une
+     proportion (voir PART_ENTREE dans lib/scroll.ts). */
+  --course-plan: 215svh;
 }
 
 @theme inline {

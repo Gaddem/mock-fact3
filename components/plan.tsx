@@ -74,7 +74,10 @@ export function Plan({
         else cadre.removeAttribute('data-plat')
       }
 
-      if (entree !== derniereEntree) {
+      // Le premier plan d'une page est déjà à plat quand on arrive : il n'y a
+      // pas de pli à attendre, donc rien à faire attendre au texte. On ne
+      // touche pas à `--entree`, qui vaut 1 par défaut.
+      if (!premier && entree !== derniereEntree) {
         derniereEntree = entree
         cadre.style.setProperty('--entree', String(entree))
       }
@@ -114,7 +117,7 @@ export function Plan({
       window.removeEventListener('load', brancher)
       detacher?.()
     }
-  }, [])
+  }, [premier])
 
   return (
     <section ref={section} className="plan" {...(retombee ? { 'data-retombee': '' } : {})}>
