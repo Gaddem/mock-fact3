@@ -254,7 +254,12 @@
     position: absolute;
     inset: 0;
     background-color: var(--fond);
-    opacity: calc(var(--pli-abs, 0) * 0.62);
+    /* 0,62 se cumulait avec l'ombre de l'arête (0,72) là où elles culminent
+       toutes deux — sur le mince bandeau qu'occupe un plan presque replié.
+       1 − 0,38 × 0,28 = 0,86 d'argile : la photo ne passait plus et le
+       bandeau devenait une barre plate. Les deux voiles sont désormais
+       calibrés ENSEMBLE, pour un cumul qui laisse toujours voir l'image. */
+    opacity: calc(var(--pli-abs, 0) * 0.45);
     pointer-events: none;
   }
 
@@ -404,14 +409,17 @@
     pointer-events: none;
   }
 
+  /* Ombre courte et discrète : elle doit marquer le pli, pas repeindre le
+     bandeau. Plus courte que le bandeau visible d'un plan replié, sans quoi
+     elle le couvre en entier. */
   .plan-arete::after {
     content: '';
     position: absolute;
     left: 0;
     right: 0;
     top: 3px;
-    height: 130px;
-    background-image: linear-gradient(to bottom, rgb(36 28 24 / 0.72), transparent);
+    height: 70px;
+    background-image: linear-gradient(to bottom, rgb(36 28 24 / 0.34), transparent);
   }
 
   /* --- la plaque : le texte courant, sur de l'argile opaque -----------

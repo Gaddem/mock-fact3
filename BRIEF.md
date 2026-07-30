@@ -176,7 +176,12 @@ Tous neufs, tous dans le vocabulaire du pli :
   une montée de quelques pixels, comme une assiette qu'on dépose.
 - `bord-de-nappe` — l'arête de pli porte un liseré de terre et une courte ombre portée ; leur
   intensité suit l'angle. C'est ce qui empêche le `rotateX` de ressembler à une diapositive qui
-  tourne : sans arête éclairée, un pli n'est pas un pli.
+  tourne : sans arête éclairée, un pli n'est pas un pli. **L'ombre de l'arête et l'assombrissement
+  de surface se calibrent ensemble**, jamais séparément : ils culminent tous deux au même endroit
+  — le mince bandeau qu'occupe un plan presque replié — et s'y multiplient. À 0,62 et 0,72 pris
+  isolément, le cumul montait à 0,86 : la photo ne passait plus et le bandeau devenait une barre
+  plate en haut ou en bas de l'écran. Ramenés à 0,45 et 0,34, et l'ombre raccourcie sous la
+  hauteur du bandeau qu'elle recouvrait entièrement, le cumul plafonne à 0,62.
 - `plan-en-retrait` — dans un plan qui bascule, la photographie est en `translateZ` négatif et la
   plaque de texte en positif. Elles se décalent l'une par rapport à l'autre pendant le pli :
   de la profondeur réelle, jamais un décalage au défilement.
