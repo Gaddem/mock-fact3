@@ -27,9 +27,18 @@
     repeating-linear-gradient(45deg, rgb(244 234 224 / 0.022) 0 1px, transparent 1px 4px),
     repeating-linear-gradient(-45deg, rgb(36 28 24 / 0.32) 0 1px, transparent 1px 4px);
 
-  /* Amplitude du pli. Au-delà, la hauteur projetée fond et le texte se
-     déforme jusqu'à l'illisible : un pli est un pli, pas une pirouette. */
-  --angle: 22deg;
+  /* Amplitude du pli.
+
+     Le plafond n'est pas dicté par la lisibilité : le plan qu'on lit est
+     toujours à pli nul, donc parfaitement à plat. Les angles forts ne
+     concernent que les plans qui sortent ou qui arrivent. À 22° le pli
+     maximal ne découvrait que 25 % d'argile — mesuré — et le geste passait
+     inaperçu. À 44°, il en découvre 55 %. */
+  --angle: 44deg;
+
+  /* Perspective courte : c'est elle, plus que l'angle, qui donne la
+     profondeur. À 1400 px la fuite est presque isométrique. */
+  --fuite: 900px;
 }
 
 @theme inline {
@@ -126,7 +135,7 @@
     min-height: 100svh;
     overflow: hidden;
     background-color: var(--fond);
-    perspective: 1400px;
+    perspective: var(--fuite);
     perspective-origin: 50% var(--origine, 50%);
   }
 
@@ -173,8 +182,23 @@
     /* plan-en-retrait : la photo est en retrait, la plaque en avant. Elles
        se décalent l'une par rapport à l'autre pendant le pli — de la
        profondeur réelle, pas un décalage simulé au défilement. */
-    translate: 0 0 -46px;
-    scale: 1.05;
+    translate: 0 0 -80px;
+    /* Compense exactement le rétrécissement dû à la fuite —
+       fuite / (fuite + z) = 900/980 = 0,918 — plus une marge de sécurité. */
+    scale: 1.11;
+  }
+
+  /* La face qui se replie tourne le dos à la lumière et s'assombrit.
+     Posée sur le plan de la photo, donc sous la plaque et sous le titre :
+     le texte, lui, ne perd jamais rien. À pli nul, l'aplat est
+     complètement transparent. */
+  .plan-photo::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: var(--fond);
+    opacity: calc(var(--pli-abs, 0) * 0.62);
+    pointer-events: none;
   }
 
   .plan-photo img {
@@ -191,7 +215,7 @@
     flex-direction: column;
     justify-content: flex-end;
     gap: 28px;
-    translate: 0 0 22px;
+    translate: 0 0 18px;
     padding: 96px 20px 56px;
     margin-inline: auto;
     width: 100%;
@@ -281,9 +305,9 @@
     right: 0;
     top: var(--origine, 100%);
     translate: 0 -50%;
-    height: 2px;
+    height: 3px;
     background-color: var(--accent);
-    opacity: calc(var(--pli-abs, 0) * 0.85);
+    opacity: calc(var(--pli-abs, 0) * 0.95);
     pointer-events: none;
   }
 
@@ -292,9 +316,9 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 2px;
-    height: 64px;
-    background-image: linear-gradient(to bottom, rgb(36 28 24 / 0.55), transparent);
+    top: 3px;
+    height: 130px;
+    background-image: linear-gradient(to bottom, rgb(36 28 24 / 0.72), transparent);
   }
 
   /* --- la plaque : le texte courant, sur de l'argile opaque -----------

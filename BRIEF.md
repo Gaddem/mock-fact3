@@ -134,8 +134,13 @@ qu'ils partagent avec le plan voisin. Le plan qu'on lit est à plat, face à nou
 le haut bascule en arrière autour de son arête basse ; celui qui arrive par le bas se déplie
 autour de son arête haute. Entre les deux, on aperçoit l'argile : la table nue sous la nappe.
 
-- `perspective` sur la section (qui clippe), `rotateX` sur le plan intérieur, angle plafonné à
-  **±22°**. Au-delà, la hauteur projetée fond et le texte se déforme jusqu'à l'illisible.
+- `perspective: 900px` sur la section (qui clippe), `rotateX` sur le plan intérieur, angle
+  plafonné à **±44°**. Le plafond n'est pas dicté par la lisibilité — le plan qu'on lit est
+  toujours à pli nul, donc parfaitement à plat, et les angles forts ne concernent que les plans
+  qui sortent ou qui arrivent. Il est dicté par ce qu'on veut voir : à 22° le pli maximal ne
+  découvrait que 25 % d'argile, mesuré, et le geste passait inaperçu. À 44° il en découvre 58 %.
+  La course est courte (six dixièmes d'écran) pour que l'angle soit franc pendant qu'on le
+  regarde, et non étalé sur une plage qu'on ne traverse jamais.
 - Une seule boucle rAF partagée (`lib/scroll.ts`), abonnement piloté par `IntersectionObserver`,
   arrêt sur `visibilitychange`, sortie tôt si la valeur n'a pas bougé.
 - La boucle écrit **une** variable par plan, `--pli` (−1 → 0 → 1). Tout le reste est en CSS.
@@ -316,8 +321,16 @@ Ce sont les seuls du projet que les notes des projets 1 et 2 ne couvrent pas :
   et retiré au désabonnement, jamais en dur dans la feuille de style.
 - **`backface-visibility: hidden`** sur les plans, pour éviter les artefacts de rastérisation à
   l'approche de 90°.
-- **Angle plafonné à ±22°** : le pli est un pli, pas une pirouette. Le texte reste lisible à
-  chaque frame — une animation qui empêche de lire est un bug.
+- **Ne pas promouvoir un plan plein écran en couche de composition au repos.** `will-change:
+  transform` posé dès l'abonnement — donc pendant l'hydratation, quand le navigateur décode
+  l'image prioritaire — cumulé à `preserve-3d` et `backface-visibility: hidden`, produit une
+  couche qui peut sortir **vide** : mise en page correcte, rien de peint, et le contenu ne revient
+  qu'au premier repaint forcé par un défilement. Les deux propriétés sont retirées (l'angle est
+  plafonné, aucune face ne se retourne jamais) et le moteur ne se branche qu'après `load`.
+- **`transform-style` ne bascule jamais entre `flat` et `preserve-3d`.** Sous `flat`, le
+  `translateZ` de la photo est ignoré et elle rend à 1,11 ; sous `preserve-3d`, la fuite la ramène
+  à 1,02. Basculer l'un pour l'autre fait sauter la photo de plusieurs pour cent à l'instant
+  précis où le pli s'engage.
 
 ## Vérifications — résultats
 

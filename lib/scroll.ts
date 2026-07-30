@@ -57,9 +57,8 @@ export function mouvementReduit() {
  * Abonne `abonne` seulement pendant que `cible` est proche du viewport.
  *
  * `pendant` reçoit `true` à l'abonnement et `false` au désabonnement : c'est
- * là qu'on pose et qu'on retire `will-change`. Un plan plein écran laissé en
- * couche de composition permanente coûte cher en mémoire GPU, et il y en a
- * cinq par page.
+ * là qu'on remet un plan à plat quand il quitte les parages, pour qu'il ne
+ * garde pas une rotation figée hors champ.
  */
 export function abonnerEnVue(
   cible: Element,
@@ -190,8 +189,14 @@ export function revelerEnVue(element: Element, quand: Rappel) {
  * L'écart se rapporte à la hauteur de l'ÉCRAN, jamais à celle du plan :
  * rapportée à l'élément, la course se termine alors qu'il dépasse à peine du
  * cadre, et l'effet est calculé, écrit, et jamais vu.
+ *
+ * `course` est courte à dessein. Le pli atteint son amplitude quand le plan
+ * s'est décalé de six dixièmes d'écran — il est alors encore visible d'un
+ * bon quart. Une course longue étale le geste sur une plage qu'on ne
+ * traverse jamais entièrement : l'angle reste petit tout le temps où on le
+ * regarde.
  */
-export function avanceePli(element: Element, course = 0.78) {
+export function avanceePli(element: Element, course = 0.6) {
   const boite = element.getBoundingClientRect()
   const hauteur = window.innerHeight
   const ecart = (hauteur / 2 - (boite.top + boite.height / 2)) / hauteur
