@@ -157,7 +157,18 @@
     overflow: hidden;
     background-color: var(--fond);
     perspective: var(--fuite);
-    perspective-origin: 50% var(--origine, 50%);
+    /* La perspective reste CENTRÉE ; seule la charnière suit le bord.
+       Déplacer le point de fuite sur l'arête paraissait logique, mais un
+       élément en `translateZ` négatif ne rétrécit alors plus vers le centre :
+       il rétrécit vers ce bord-là, et son arête opposée décolle. La photo,
+       dont l'agrandissement compense une réduction symétrique, laissait ainsi
+       28 px d'argile nue en haut du plan quand la charnière était en bas, et
+       en bas quand elle était en haut. Recentré, le recouvrement est de 9 px
+       de chaque côté.
+
+       C'est `transform-origin`, sur la nappe, qui fait la charnière — pas
+       celui-ci. */
+    perspective-origin: 50% 50%;
   }
 
   /* Le dernier plan d'une page ne peint pas son fond : ce qu'on aperçoit

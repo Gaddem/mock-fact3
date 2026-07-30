@@ -329,8 +329,13 @@ Ce sont les seuls du projet que les notes des projets 1 et 2 ne couvrent pas :
   contexte 3D ne peuvent pas être le même : sinon `plan-en-retrait` ne produit strictement rien, et
   aucune erreur n'apparaît nulle part. Structure imposée : `section` (clippe + `perspective`) >
   `.plan` (`preserve-3d` + `rotateX`) > photo et plaque en `translateZ`.
-- **`perspective-origin`** doit suivre l'arête de charnière, sinon un plan haut de l'écran bascule
-  autour d'un point qui n'est pas son arête et l'illusion tombe.
+- **`perspective-origin` doit rester CENTRÉ** — c'est `transform-origin`, sur le plan, qui fait la
+  charnière. Déplacer le point de fuite sur l'arête paraît logique et ne l'est pas : un élément en
+  `translateZ` négatif ne rétrécit alors plus vers le centre mais vers ce bord, et son arête
+  opposée décolle. L'agrandissement qui compense la fuite suppose une réduction symétrique ; il ne
+  couvre plus rien. Mesuré : 28 px d'argile nue au bord opposé à la charnière, contre 9 px de
+  recouvrement une fois recentré. Le défaut grandit quand on raccourcit la fuite ou qu'on creuse
+  la profondeur — il était invisible à 1400 px et 46 px, il saute aux yeux à 900 px et 80 px.
 - **Un plan plein écran en couche de composition coûte cher** : `will-change` posé à l'abonnement
   et retiré au désabonnement, jamais en dur dans la feuille de style.
 - **`backface-visibility: hidden`** sur les plans, pour éviter les artefacts de rastérisation à
