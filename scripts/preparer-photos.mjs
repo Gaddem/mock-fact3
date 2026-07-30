@@ -6,8 +6,9 @@
  * Les fichiers produits sont commités : le build ne dépend jamais du réseau.
  * Ce script sert à les régénérer à l'identique.
  *
- * L'export est statique (`images.unoptimized`) : aucune optimisation à la
- * volée, les dimensions finales sont décidées ici une bonne fois.
+ * L'export est statique : aucune optimisation à la volée. Les tailles sont
+ * donc décidées ici, une bonne fois, et `data/photos.json` dit au chargeur
+ * d'images lesquelles existent, pour composer le `srcset`.
  *
  * ── Le parti pris et ses conséquences ────────────────────────────────────
  *
@@ -23,7 +24,7 @@
  * surface) : c'est une bande basse cuite dans le fichier, à l'endroit exact
  * où le titre se pose, et mesurée ici même.
  */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 
@@ -137,6 +138,10 @@ const PHOTOS = [
     // la grange et les murets. Le ciel blanc du haut ne raconte rien et
     // coûterait tout le budget de contraste.
     recadrage: { haut: 0.42, hauteur: 0.5 },
+    // La brume est bruitée : sans ce lissage sous le pixel, la variante 2240
+    // réclamait une qualité de 88 et pesait 485 Ko, contre 266 Ko pour la
+    // photo la plus lourde des onze autres.
+    debruitage: 0.6,
     saturation: 0.74,
     // 1,14 saturait un éclat spéculaire à 255 ; le ringing JPEG le relevait
     // ensuite au-dessus du plafond — un seul pixel sur 420 000, et le pire
@@ -281,13 +286,50 @@ const ECARTEES = [
 
 const chemin = (relatif) => fileURLToPath(new URL(relatif, import.meta.url))
 
-/** Dimensions finales, communes à tous les plans. */
-const LARGEUR = 1500
-const HAUTEUR = 1000
-const QUALITE = 70
+/**
+ * Échelle de largeurs produites, en WebP.
+ *
+ * Un seul fichier de 1500 px ne pouvait pas suffire : les plans sont plein
+ * cadre ET agrandis par le pli (1,12 au repos), donc un écran de 1920 réclame
+ * 2150 px de source. On upscalait de 43 % au minimum, davantage sur un écran
+ * à forte densité — d'où le manque de netteté et les pixels visibles.
+ *
+ * Chaque photo ne monte que jusqu'où sa source le permet : on ne fabrique
+ * jamais de pixels. `data/photos.json` recense les largeurs réellement
+ * produites, et le chargeur d'images s'en sert pour composer le `srcset`.
+ *
+ * WebP plutôt que JPEG : à qualité perçue égale il pèse environ moitié moins,
+ * et il tient beaucoup mieux les dégradés lisses — le ciel du couchant est
+ * exactement le cas où le JPEG fait des marches.
+ *
+ * L'échelle s'arrête à 2240, et pas plus haut, pour une raison de justesse :
+ * `next/image` compose le `srcSet` à partir d'une liste unique de largeurs,
+ * la même pour toutes les images. Un cran que certaines sources ne peuvent
+ * pas atteindre — deux d'entre elles plafonnent vers 2250 et 3020 px — se
+ * retrouverait annoncé `3072w` en pointant vers le fichier 2240 : un
+ * descripteur faux, donc un upscale silencieux sur les très grands écrans.
+ * 2240 couvre un écran de 1920 à densité 1, qui réclame 2150 px.
+ */
+const ECHELLE = [768, 1280, 1792, 2240]
+const RATIO = 1.5
+const hauteurPour = (largeur) => Math.round(largeur / RATIO)
+const QUALITE = 76
 
-/** Plafond de la qualité JPEG : au-delà, le poids ne se justifie plus. */
-const QUALITE_MAX = 88
+/** Plafond de la qualité : au-delà, le poids ne se justifie plus. */
+const QUALITE_MAX = 90
+
+/**
+ * Budget de poids par variante.
+ *
+ * Une variante qui le dépasse n'est pas émise : le chargeur retombera sur la
+ * plus grande disponible. Servir 700 Ko pour gagner un peu de netteté sur les
+ * seuls très grands écrans est un mauvais échange sur un site qui charge
+ * jusqu'à cinq plans.
+ *
+ * Toute omission est journalisée. Un plafond de couverture qui se tairait
+ * laisserait croire que l'échelle est complète alors qu'elle ne l'est pas.
+ */
+const BUDGET = 420 * 1024
 
 /** Seuil de travail du contraste sur la bande de titre. AA demande 4,5. */
 const SEUIL = 5
@@ -295,11 +337,11 @@ const SEUIL = 5
 await mkdir(chemin('../public/images/'), { recursive: true })
 
 /** Aplat RGBA d'une couleur, à une opacité constante. */
-const aplat = (couleur, alpha) =>
+const aplat = (couleur, alpha, largeur, hauteur) =>
   sharp({
     create: {
-      width: LARGEUR,
-      height: HAUTEUR,
+      width: largeur,
+      height: hauteur,
       channels: 4,
       background: { ...hexVersRgb(couleur), alpha },
     },
@@ -308,116 +350,71 @@ const aplat = (couleur, alpha) =>
     .toBuffer()
 
 /**
- * Voile d'argile en dégradé vertical, transparent en haut, plein en bas.
+ * Les quatre couches de protection, pour une taille et un plafond donnés.
  *
- * C'est la protection du titre : locale, cuite dans le fichier, et non un
- * voile plein cadre qui éteindrait la photo sur toute sa surface.
+ * Elles sont construites à la taille de l'image qu'elles vont couvrir : les
+ * bandes sont définies en FRACTIONS de la hauteur, donc le rendu est le même à
+ * toutes les résolutions. Mises en cache, sinon la boucle de rattrapage les
+ * recalculerait pixel par pixel à chaque essai.
  */
-async function voileBas() {
+const couches = new Map()
+
+async function couchesPour(largeur, hauteur, plafond) {
+  const cle = `${largeur}x${hauteur}:${plafond}`
+  if (couches.has(cle)) return couches.get(cle)
+
   const { r, g, b } = hexVersRgb(ARGILE)
-  const pixels = Buffer.alloc(LARGEUR * HAUTEUR * 4)
 
-  for (let y = 0; y < HAUTEUR; y++) {
-    // Courbe douce : un dégradé linéaire laisse une arête visible au départ.
-    const avancee = adoucir(avanceeBande(y, HAUTEUR))
-    const alpha = Math.round(255 * BANDE.opacite * avancee)
-    for (let x = 0; x < LARGEUR; x++) {
-      const i = (y * LARGEUR + x) * 4
-      pixels[i] = r
-      pixels[i + 1] = g
-      pixels[i + 2] = b
-      pixels[i + 3] = alpha
+  const voile = (avancee, opacite) => {
+    const pixels = Buffer.alloc(largeur * hauteur * 4)
+    for (let y = 0; y < hauteur; y++) {
+      // Courbe douce : un dégradé linéaire laisse une arête visible au départ.
+      const alpha = Math.round(255 * opacite * adoucir(avancee(y, hauteur)))
+      for (let x = 0; x < largeur; x++) {
+        const i = (y * largeur + x) * 4
+        pixels[i] = r
+        pixels[i + 1] = g
+        pixels[i + 2] = b
+        pixels[i + 3] = alpha
+      }
     }
+    return sharp(pixels, { raw: { width: largeur, height: hauteur, channels: 4 } })
+      .png()
+      .toBuffer()
   }
 
-  return sharp(pixels, { raw: { width: LARGEUR, height: HAUTEUR, channels: 4 } })
-    .png()
-    .toBuffer()
-}
-
-/**
- * Rampe de gris pour le plafond de luminance, en `darken`.
- *
- * Blanc en haut (le minimum des deux canaux est alors toujours celui de la
- * photo : elle sort intacte), gris `PLAFOND` sur la bande de titre.
- */
-async function rampePlafond(plafond) {
-  const pixels = Buffer.alloc(LARGEUR * HAUTEUR * 3)
-
-  for (let y = 0; y < HAUTEUR; y++) {
-    const avancee = adoucir(avanceeBande(y, HAUTEUR))
-    const niveau = Math.round(255 - (255 - plafond) * avancee)
-    for (let x = 0; x < LARGEUR; x++) {
-      const i = (y * LARGEUR + x) * 3
-      pixels[i] = niveau
-      pixels[i + 1] = niveau
-      pixels[i + 2] = niveau
+  // Rampe de gris pour le plafond de luminance, en `darken`. Blanc là où la
+  // photo doit sortir intacte : le minimum des deux canaux est alors le sien.
+  const rampe = (avancee) => {
+    const pixels = Buffer.alloc(largeur * hauteur * 3)
+    for (let y = 0; y < hauteur; y++) {
+      const niveau = Math.round(255 - (255 - plafond) * adoucir(avancee(y, hauteur)))
+      for (let x = 0; x < largeur; x++) {
+        const i = (y * largeur + x) * 3
+        pixels[i] = niveau
+        pixels[i + 1] = niveau
+        pixels[i + 2] = niveau
+      }
     }
+    return sharp(pixels, { raw: { width: largeur, height: hauteur, channels: 3 } })
+      .png()
+      .toBuffer()
   }
 
-  return sharp(pixels, { raw: { width: LARGEUR, height: HAUTEUR, channels: 3 } })
-    .png()
-    .toBuffer()
-}
-
-/** Les deux mêmes couches pour la bande de tête, en dégradé inversé. */
-async function voileTete() {
-  const { r, g, b } = hexVersRgb(ARGILE)
-  const pixels = Buffer.alloc(LARGEUR * HAUTEUR * 4)
-
-  for (let y = 0; y < HAUTEUR; y++) {
-    const alpha = Math.round(255 * TETE.opacite * adoucir(avanceeTete(y, HAUTEUR)))
-    for (let x = 0; x < LARGEUR; x++) {
-      const i = (y * LARGEUR + x) * 4
-      pixels[i] = r
-      pixels[i + 1] = g
-      pixels[i + 2] = b
-      pixels[i + 3] = alpha
-    }
+  const jeu = {
+    voileBas: await voile(avanceeBande, BANDE.opacite),
+    voileTete: await voile(avanceeTete, TETE.opacite),
+    rampeBas: await rampe(avanceeBande),
+    rampeTete: await rampe(avanceeTete),
+    argile: await aplat(ARGILE, 0.16, largeur, hauteur),
+    terre: await aplat(TERRE, 0.2, largeur, hauteur),
   }
-
-  return sharp(pixels, { raw: { width: LARGEUR, height: HAUTEUR, channels: 4 } })
-    .png()
-    .toBuffer()
-}
-
-async function rampeTete(plafond) {
-  const pixels = Buffer.alloc(LARGEUR * HAUTEUR * 3)
-
-  for (let y = 0; y < HAUTEUR; y++) {
-    const niveau = Math.round(255 - (255 - plafond) * adoucir(avanceeTete(y, HAUTEUR)))
-    for (let x = 0; x < LARGEUR; x++) {
-      const i = (y * LARGEUR + x) * 3
-      pixels[i] = niveau
-      pixels[i + 1] = niveau
-      pixels[i + 2] = niveau
-    }
-  }
-
-  return sharp(pixels, { raw: { width: LARGEUR, height: HAUTEUR, channels: 3 } })
-    .png()
-    .toBuffer()
-}
-
-const VOILE = await voileBas()
-const VOILE_TETE = await voileTete()
-
-/**
- * Les rampes ne dépendent que du plafond : une par valeur, mise en cache.
- * Sans ça, la boucle de rattrapage les recalculerait pixel par pixel.
- */
-const rampes = new Map()
-const rampesPour = async (plafond) => {
-  if (!rampes.has(plafond)) {
-    rampes.set(plafond, {
-      bande: await rampePlafond(plafond),
-      tete: await rampeTete(plafond),
-    })
-  }
-  return rampes.get(plafond)
+  couches.set(cle, jeu)
+  return jeu
 }
 
 const rapports = []
+const manifeste = {}
 
 for (const photo of PHOTOS) {
   const source = `https://images.pexels.com/photos/${photo.id}/pexels-photo-${photo.id}.jpeg`
@@ -430,41 +427,102 @@ for (const photo of PHOTOS) {
   const entree = sharp(octets)
   const { width, height } = await entree.metadata()
 
+  let hauteurSource = height
   if (photo.recadrage) {
     const haut = Math.round(height * photo.recadrage.haut)
-    entree.extract({
-      left: 0,
-      top: haut,
-      width,
-      height: Math.min(height - haut, Math.round(height * photo.recadrage.hauteur)),
-    })
+    hauteurSource = Math.min(height - haut, Math.round(height * photo.recadrage.hauteur))
+    entree.extract({ left: 0, top: haut, width, height: hauteurSource })
   }
 
-  const fichier = chemin(`../public/images/${photo.nom}.jpg`)
+  /**
+   * Jusqu'où cette source permet d'aller sans fabriquer de pixels.
+   *
+   * Le cadre final est en 3:2, donc la largeur exploitable est bornée à la
+   * fois par la largeur de la source et par sa hauteur × 1,5. On ne monte
+   * jamais au-delà : un upscale, c'est exactement le flou qu'on veut
+   * supprimer.
+   */
+  const exploitable = Math.min(width, Math.round(hauteurSource * RATIO))
+  const largeurs = ECHELLE.filter((l) => l <= exploitable)
+  if (!largeurs.length) throw new Error(`${photo.nom} : source trop petite (${exploitable} px)`)
+  const base = largeurs[largeurs.length - 1]
 
-  // `tint()` remplace la chrominance et efface les couleurs d'origine : sur
-  // un site où la photo doit se reconnaître, c'est exclu. Le rapprochement
-  // de la palette passe donc par une désaturation partielle (`modulate`)
-  // puis deux couches très légères, l'argile en produit et la terre en
-  // lumière douce.
-  const cadre = await entree.resize(LARGEUR, HAUTEUR, { fit: 'cover' }).toBuffer()
+  // `tint()` remplace la chrominance et efface les couleurs d'origine : sur un
+  // site où la photo doit se reconnaître, c'est exclu. Le rapprochement de la
+  // palette passe donc par une désaturation partielle (`modulate`) puis deux
+  // couches très légères, l'argile en produit et la terre en lumière douce.
+  const cadre = await entree.resize(base, hauteurPour(base), { fit: 'cover' }).toBuffer()
 
   const composer = async (plafond) => {
-    const rampe = await rampesPour(plafond)
-    return sharp(cadre)
-      .modulate({ saturation: photo.saturation, brightness: photo.brillance })
+    const c = await couchesPour(base, hauteurPour(base), plafond)
+    const image = sharp(cadre).modulate({
+      saturation: photo.saturation,
+      brightness: photo.brillance,
+    })
+    // Débruitage optionnel : sur une brume lointaine, le grain du capteur
+    // n'est pas du détail. Il coûte pourtant très cher en compression, et
+    // c'est lui qui fait déborder la sonnerie au-dessus du plafond. Un rayon
+    // inférieur au pixel sur une source de près de 4000 px ne touche aucun
+    // détail réel.
+    if (photo.debruitage) image.blur(photo.debruitage)
+
+    return image
       .composite([
-        { input: await aplat(ARGILE, 0.16), blend: 'multiply' },
-        { input: await aplat(TERRE, 0.2), blend: 'soft-light' },
-        { input: VOILE, blend: 'over' },
-        ...(photo.tete ? [{ input: VOILE_TETE, blend: 'over' }] : []),
+        { input: c.argile, blend: 'multiply' },
+        { input: c.terre, blend: 'soft-light' },
+        { input: c.voileBas, blend: 'over' },
+        ...(photo.tete ? [{ input: c.voileTete, blend: 'over' }] : []),
         // En dernier, et seulement en dernier : les plafonds sont la garantie,
         // ils ne doivent rien avoir au-dessus d'eux qui puisse la reprendre.
-        { input: rampe.bande, blend: 'darken' },
-        ...(photo.tete ? [{ input: rampe.tete, blend: 'darken' }] : []),
+        { input: c.rampeBas, blend: 'darken' },
+        ...(photo.tete ? [{ input: c.rampeTete, blend: 'darken' }] : []),
       ])
       .png()
       .toBuffer()
+  }
+
+  const fichierDe = (largeur) => chemin(`../public/images/${photo.nom}-${largeur}.webp`)
+
+  /**
+   * Écrit toutes les variantes, chacune avec SA qualité.
+   *
+   * Chacune est mesurée, pas seulement la plus grande : le ré-encodage
+   * introduit sa propre sonnerie à chaque taille, et rien ne garantit qu'une
+   * réduction ne fasse pas remonter un pixel au-dessus du plafond.
+   *
+   * Et chacune escalade pour son propre compte. Une qualité commune à toutes
+   * coûtait très cher : la brume de la vallée réclamait 88 pour tenir la bande
+   * à 1280 px, et cette qualité-là, appliquée au 3072, produisait un fichier
+   * de 1,1 Mo pour un besoin qui ne concernait qu'une autre taille.
+   */
+  const ecartees = []
+
+  const produire = async (traitee, depart) => {
+    const faites = []
+    ecartees.length = 0
+    for (const largeur of largeurs) {
+      let qualite = depart
+      let m
+      let sortie
+      for (;;) {
+        const img = sharp(traitee)
+        if (largeur !== base) img.resize(largeur, hauteurPour(largeur))
+        // Encoder en mémoire, mesurer la mémoire, n'écrire qu'à la fin. Passer
+        // par le disque à chaque essai ferait relire un fichier que sharp tient
+        // encore ouvert, et la réécriture échoue.
+        sortie = await img.webp({ quality: qualite, effort: 6, smartSubsample: true }).toBuffer()
+        m = await mesurerBande(sortie, photo.tete)
+        if (Number(m.ratio) >= SEUIL || qualite >= QUALITE_MAX) break
+        qualite = Math.min(QUALITE_MAX, qualite + 6)
+      }
+      if (sortie.length > BUDGET && faites.length) {
+        ecartees.push(`${largeur} px (${Math.round(sortie.length / 1024)} Ko > ${BUDGET / 1024} Ko)`)
+        continue
+      }
+      await writeFile(fichierDe(largeur), sortie)
+      faites.push({ largeur, qualite, poids: sortie.length, ...m })
+    }
+    return faites
   }
 
   /**
@@ -472,36 +530,34 @@ for (const photo of PHOTOS) {
    * mais pas la sonnerie.
    *
    * Autour d'une arête très contrastée — une flamme, un éclat sur du métal
-   * mouillé — la DCT du JPEG dépasse des deux côtés du seuil. Ce dépassement
+   * mouillé — la compression déborde des deux côtés du seuil. Ce dépassement
    * dépend du contraste local, pas du niveau du plafond : sur le feu,
-   * descendre le plafond de 92 à 86 a creusé le plateau sans écrêter la
+   * descendre le plafond de 92 à 86 avait creusé le plateau sans écrêter la
    * sonnerie d'un centième. Le premier levier est donc la compression, qui
-   * produit l'artefact — et on ne monte la qualité que pour l'image
-   * concernée, plutôt que d'alourdir les onze autres.
+   * produit l'artefact — et on ne monte la qualité que pour l'image concernée,
+   * plutôt que d'alourdir les onze autres.
    *
-   * Quand la qualité ne suffit plus, c'est que la source elle-même sature :
-   * un éclat spéculaire à 255 dans la bande, et le plateau est trop haut
-   * pour absorber la sonnerie. Second levier, le plafond, image par image.
+   * Quand la qualité ne suffit plus, c'est que la source elle-même sature : un
+   * éclat spéculaire à 255 dans la bande, et le plateau est trop haut pour
+   * absorber la sonnerie. Second levier, le plafond, image par image.
    */
-  let qualite = QUALITE
   let plafond = PLAFOND
   let traitee = await composer(plafond)
-  let mesure
-  for (;;) {
-    await sharp(traitee).jpeg({ quality: qualite, progressive: true, mozjpeg: true }).toFile(fichier)
-    mesure = await mesurerBande(fichier, photo.tete)
-    if (Number(mesure.ratio) >= SEUIL) break
+  let faites = await produire(traitee, QUALITE)
+  const pireDe = (liste) => liste.reduce((a, b) => (Number(a.ratio) < Number(b.ratio) ? a : b))
+  let mesure = pireDe(faites)
 
-    if (qualite < QUALITE_MAX) {
-      qualite = Math.min(QUALITE_MAX, qualite + 6)
-      continue
-    }
-    if (plafond <= PLAFOND_MIN) break
+  // La qualité a été poussée jusqu'à son plafond sur chaque variante sans que
+  // la bande passe : c'est que la source elle-même sature. Second levier.
+  while (Number(mesure.ratio) < SEUIL && plafond > PLAFOND_MIN) {
     plafond = Math.max(PLAFOND_MIN, plafond - 6)
     traitee = await composer(plafond)
+    faites = await produire(traitee, QUALITE)
+    mesure = pireDe(faites)
   }
 
-  const stats = await sharp(fichier).stats()
+  const emises = faites.map((v) => v.largeur)
+  const stats = await sharp(fichierDe(emises[emises.length - 1])).stats()
   const moyennes = stats.channels.map((canal) => canal.mean.toFixed(1)).join(' / ')
 
   // Trois moyennes de canaux identiques voudraient dire que la couleur a été
@@ -509,12 +565,28 @@ for (const photo of PHOTOS) {
   const neutre = Math.abs(stats.channels[0].mean - stats.channels[2].mean) < 1
   if (neutre) throw new Error(`${photo.nom} : image neutre, la passe de couleur a sauté`)
 
-  rapports.push({ nom: photo.nom, qualite, plafond, ...mesure })
+  const poids = faites.map(
+    (v) => `${v.largeur} q${v.qualite} ${Math.round(v.poids / 1024)}Ko`,
+  )
+
+  manifeste[photo.nom] = { largeurs: emises }
+  rapports.push({ nom: photo.nom, plafond, largeurs, poids, ...mesure })
 
   console.log(
-    `${photo.nom}.jpg — ${LARGEUR}×${HAUTEUR} — q${qualite} — plafond ${plafond} — RVB moyens ${moyennes} — ` +
-      `bande de titre : pire pixel ${mesure.pire} → encre ${mesure.ratio}:1`,
+    `${photo.nom} — source ${width}×${hauteurSource} — plafond ${plafond} — ` +
+      `RVB ${moyennes} — pire bande ${mesure.ratio}:1 (${mesure.largeur} px) — ` +
+      poids.join(' · ') +
+      (ecartees.length ? ` — écartées : ${ecartees.join(', ')}` : ''),
   )
+}
+
+await writeFile(chemin('../data/photos.json'), JSON.stringify(manifeste, null, 2) + '\n', 'utf8')
+console.log('data/photos.json écrit')
+
+// Les anciens JPEG d'une seule taille n'ont plus lieu d'être : laissés là, ils
+// partiraient dans le dépôt et dans l'export sans que rien ne les serve.
+for (const nom of Object.keys(manifeste)) {
+  await rm(chemin(`../public/images/${nom}.jpg`), { force: true })
 }
 
 const pireDuSite = rapports.reduce((a, b) => (Number(a.ratio) < Number(b.ratio) ? a : b))
@@ -531,8 +603,8 @@ if (Number(pireDuSite.ratio) < SEUIL) throw new Error('Bande de titre sous le se
  *
  * Sur fond sombre à texte clair, c'est le pixel le plus CLAIR qui décide.
  */
-async function mesurerBande(fichier, avecTete) {
-  const { data, info } = await sharp(fichier).raw().toBuffer({ resolveWithObject: true })
+async function mesurerBande(entree, avecTete) {
+  const { data, info } = await sharp(entree).raw().toBuffer({ resolveWithObject: true })
 
   const pireDe = (premiere, derniere) => {
     let max = 0
@@ -577,7 +649,25 @@ Les photos viennent de **Pexels** (licence Pexels : usage libre, y compris comme
 attribution obligatoire — vérifiée à la source, sur la page de chaque photo). Elles sont
 recadrées et ré-encodées par \`scripts/preparer-photos.mjs\`.
 
-${PHOTOS.map((p) => `- \`${p.nom}.jpg\` — ${p.page}\n  ${p.usage} · ${p.sujet}`).join('\n')}
+## Tailles
+
+Chaque photo est produite en **WebP**, à plusieurs largeurs (\`<nom>-<largeur>.webp\`), et
+\`data/photos.json\` recense celles qui existent réellement pour que le chargeur d'images compose
+le \`srcset\`.
+
+Un seul fichier de 1500 px ne pouvait pas suffire : les plans sont plein cadre **et** agrandis par
+le pli, donc un écran de 1920 réclame 2150 px de source — on upscalait de 43 % au minimum, bien
+davantage sur un écran à forte densité. D'où le manque de netteté et les pixels visibles.
+
+Aucune photo ne monte au-delà de ce que sa source permet : la largeur exploitable est bornée par
+la largeur de la source **et** par sa hauteur × 1,5 (le cadre est en 3:2). Fabriquer des pixels
+serait exactement le flou qu'on cherche à supprimer.
+
+WebP plutôt que JPEG : à qualité perçue égale il pèse environ moitié moins, et il tient beaucoup
+mieux les dégradés lisses — le ciel du couchant est précisément le cas où le JPEG fait des
+marches.
+
+${PHOTOS.map((p) => `- \`${p.nom}\` — ${p.page}\n  ${p.usage} · ${p.sujet}`).join('\n')}
 
 La table d'hôtes, ses plats, ses producteurs et son lieu-dit sont inventés : ces photos
 illustrent une marque fictive et ne représentent aucun établissement réel.
@@ -611,7 +701,7 @@ Mesure sur les pixels du fichier produit, pire pixel de la bande de titre :
 
 ${rapports.map((r) => `- \`${r.nom}.jpg\` — ${r.ratio}:1`).join('\n')}
 
-Pire cas du site : **${pireDuSite.ratio}:1** (\`${pireDuSite.nom}.jpg\`), pour un seuil de travail
+Pire cas du site : **${pireDuSite.ratio}:1** (\`${pireDuSite.nom}\`), pour un seuil de travail
 fixé à 5:1. Seule l'encre claire (\`--texte\`) est autorisée par-dessus une photo : la terre
 (\`--accent\`) demanderait un plafond deux fois plus bas et ne survivrait pas à l'image.
 `

@@ -1,10 +1,6 @@
 import type { Metadata } from 'next'
 import { Plan } from '@/components/plan'
-import mains from '@/public/images/mains-a-la-pate.jpg'
-import cageot from '@/public/images/cageot-du-potager.jpg'
-import cave from '@/public/images/cave-aux-conserves.jpg'
-import miche from '@/public/images/miche-de-pain.jpg'
-import assiettes from '@/public/images/pile-d-assiettes.jpg'
+import { PHOTOS } from '@/lib/photos'
 
 export const metadata: Metadata = {
   title: 'La table',
@@ -16,7 +12,7 @@ export default function LaTable() {
   return (
     <>
       <Plan
-        photo={mains}
+        photo={PHOTOS.mainsALaPate}
         priorite
         premier
         alt="Deux mains qui pétrissent une pâte à pain sur une planche de bois farinée."
@@ -33,7 +29,7 @@ export default function LaTable() {
       </Plan>
 
       <Plan
-        photo={cageot}
+        photo={PHOTOS.cageotDuPotager}
         cote="droite"
         alt="Un cageot de bois posé à même la terre du potager, rempli de tomates, de poivrons et d’aubergines fraîchement cueillis."
         surTitre="Le potager"
@@ -48,7 +44,7 @@ export default function LaTable() {
       </Plan>
 
       <Plan
-        photo={cave}
+        photo={PHOTOS.caveAuxConserves}
         alt="Une cave voûtée en pierre sèche dont les planches portent des rangées de bocaux de conserves."
         surTitre="Le garde-manger"
         titre="Le reste de l’année tient dans la cave"
@@ -62,7 +58,7 @@ export default function LaTable() {
       </Plan>
 
       <Plan
-        photo={miche}
+        photo={PHOTOS.micheDePain}
         cote="droite"
         alt="Une miche de pain au levain à la croûte fendue, posée sur un plan sombre saupoudré de farine."
         surTitre="Le pain"
@@ -77,7 +73,7 @@ export default function LaTable() {
       </Plan>
 
       <Plan
-        photo={assiettes}
+        photo={PHOTOS.pileDAssiettes}
         retombee
         alt="Une pile d’assiettes de grès tournées à la main, aux bords irréguliers, rangées dans une niche de bois."
         surTitre="Le service"

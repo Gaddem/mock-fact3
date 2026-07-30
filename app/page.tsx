@@ -1,15 +1,12 @@
 import { Plan } from '@/components/plan'
 import { Lien } from '@/components/lien'
-import vallee from '@/public/images/vallee-brumeuse.jpg'
-import table from '@/public/images/table-dressee.jpg'
-import feu from '@/public/images/feu-de-cuisine.jpg'
-import crete from '@/public/images/crete-au-couchant.jpg'
+import { PHOTOS } from '@/lib/photos'
 
 export default function Accueil() {
   return (
     <>
       <Plan
-        photo={vallee}
+        photo={PHOTOS.valleeBrumeuse}
         priorite
         premier
         alt="Une vallée de pâtures cloisonnées de murets de pierre sèche, une grange isolée au milieu des prés, la brume qui descend sur les reliefs."
@@ -26,7 +23,7 @@ export default function Accueil() {
       </Plan>
 
       <Plan
-        photo={table}
+        photo={PHOTOS.tableDressee}
         cote="droite"
         cadrage="60% 100%"
         alt="Un couvert dressé sur une table de bois brut devant un mur de chaux écaillé : une bougie, un verre, une coupe de fruits."
@@ -49,7 +46,7 @@ export default function Accueil() {
       </Plan>
 
       <Plan
-        photo={feu}
+        photo={PHOTOS.feuDeCuisine}
         alt="Deux grandes marmites qui mijotent sur un feu de bois, dans le foyer maçonné d’une cuisine de ferme, sous la porte de fonte du four à pain."
         surTitre="La cuisine"
         titre="Tout commence au feu"
@@ -64,7 +61,7 @@ export default function Accueil() {
       </Plan>
 
       <Plan
-        photo={crete}
+        photo={PHOTOS.creteAuCouchant}
         cote="droite"
         retombee
         alt="Un versant d’herbe rase au-dessus d’une mer de nuages, le soleil couchant qui allume les crêtes."

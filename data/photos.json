@@ -1,0 +1,98 @@
+{
+  "vallee-brumeuse": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "table-dressee": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "feu-de-cuisine": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "crete-au-couchant": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "mains-a-la-pate": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "cageot-du-potager": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "cave-aux-conserves": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "miche-de-pain": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "pile-d-assiettes": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "herbes-coupees": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "assiette-du-soir": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  },
+  "chemin-du-lieu-dit": {
+    "largeurs": [
+      768,
+      1280,
+      1792,
+      2240
+    ]
+  }
+}

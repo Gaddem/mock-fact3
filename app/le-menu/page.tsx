@@ -2,8 +2,7 @@ import type { Metadata } from 'next'
 import { Plan } from '@/components/plan'
 import { Deplie } from '@/components/deplie'
 import menu from '@/data/menu.json'
-import herbes from '@/public/images/herbes-coupees.jpg'
-import assiette from '@/public/images/assiette-du-soir.jpg'
+import { PHOTOS } from '@/lib/photos'
 
 export const metadata: Metadata = {
   title: 'Le menu',
@@ -15,7 +14,7 @@ export default function LeMenu() {
   return (
     <>
       <Plan
-        photo={herbes}
+        photo={PHOTOS.herbesCoupees}
         priorite
         premier
         alt="Des herbes fraîches coupées — romarin, aneth, persil, basilic — étalées sur une table de bois sombre à côté d’un bol de poivre."
@@ -60,7 +59,7 @@ export default function LeMenu() {
       </section>
 
       <Plan
-        photo={assiette}
+        photo={PHOTOS.assietteDuSoir}
         cote="droite"
         retombee
         alt="Une assiette de grès sombre vue du dessus : un pavé pané sur un lit de verdure et une crème claire."

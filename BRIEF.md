@@ -225,9 +225,38 @@ envoyer : il l'affiche.
 ## Photographies
 
 **Douze emplacements, douze photographies distinctes, aucune répétition.** C'est le poste le plus
-lourd du projet et il est budgété comme tel : ≲ 190 Ko chacune, JPEG progressif `mozjpeg`, une
-seule en `priority` (le premier plan de l'accueil), toutes les autres en `loading="lazy"` — un plan
-plein écran est par définition hors viewport dès le deuxième.
+lourd du projet et il est budgété comme tel : **WebP, quatre largeurs par photo** (768 / 1280 /
+1792 / 2240), une seule en `priority` par page, toutes les autres en `loading="lazy"` — un plan
+plein écran est par définition hors viewport dès le deuxième. 48 fichiers, 4,2 Mo au total, la
+variante la plus lourde à 303 Ko.
+
+**Un fichier unique ne pouvait pas suffire, et c'est une erreur que j'ai faite d'abord.** Les plans
+sont plein cadre **et** agrandis par le pli : un écran de 1920 réclame 2150 px de source. À
+1500 px on servait 0,77 pixel d'image par pixel d'écran — un agrandissement de 30 %, donc le flou
+et les pixels visibles. Mesuré après correction, en pixels d'image par pixel d'écran : **2,07** à
+375, **0,98** à 1280, **1,14** à 1920. Reste 0,86 à 2560 : c'est la limite assumée, voir plus bas.
+
+`next/image` compose le `srcset` via un **chargeur maison** (`lib/chargeur-image.ts`) : l'export
+statique ne peut rien optimiser à la volée, et `unoptimized` ferait servir le même fichier à tous
+les écrans — trop petit pour les grands, inutilement lourd pour un téléphone.
+
+Trois garde-fous dans le script :
+
+- **jamais d'upscale.** La largeur exploitable d'une photo est bornée par la largeur de sa source
+  *et* par sa hauteur × 1,5 (le cadre est en 3:2). Fabriquer des pixels serait exactement le flou
+  qu'on cherche à supprimer.
+- **la qualité escalade par variante, pas par photo.** La brume de la vallée réclamait 88 pour
+  tenir sa bande à 1792 px ; appliquée au 2240, cette qualité produisait un fichier de 485 Ko pour
+  un besoin qui ne concernait qu'une autre taille.
+- **un budget de poids par variante** (420 Ko), et **toute omission est journalisée**. Un plafond
+  de couverture qui se tairait laisserait croire que l'échelle est complète.
+
+**L'échelle s'arrête à 2240, et c'est un choix contraint.** `next/image` compose le `srcset` à
+partir d'une liste unique de largeurs, la même pour toutes les images. Or deux sources plafonnent
+vers 2250 et 3020 px : un cran à 3072 se retrouverait annoncé `3072w` en pointant vers le fichier
+2240 — un descripteur faux, donc un upscale silencieux sur les très grands écrans. Un `srcset`
+honnête pour les douze valait mieux qu'un cran de plus pour neuf. Conséquence : sur un moniteur de
+2560, on est à 0,86 — légèrement adouci, jamais pixellisé.
 
 Sujets retenus, tous compatibles avec le récit et avec le §3 bis :
 
@@ -312,7 +341,9 @@ qu'un gris de 12 px passe AA revient à supprimer l'image — sur ce projet, à 
 
 - Next.js 16 App Router, `output: 'export'`, TypeScript strict, Tailwind v4, `next/font`.
 - **`basePath = '/mock-fact3'`** en production (dépôt `mock-fact3`), `assetPrefix` assorti,
-  `trailingSlash: true`, `images.unoptimized`, `public/.nojekyll`, `robots.txt` en `Disallow: /`.
+  `trailingSlash: true`, chargeur d'images maison, `public/.nojekyll`, `robots.txt` en
+  `Disallow: /`. Le `basePath` est à la charge du chargeur : Next ne le préfixe pas aux sources
+  données sous forme de chaîne, seulement aux imports statiques.
   Calé dans `next.config.ts` au premier commit, pas à la fin.
 - Composant `Lien` enveloppant `next/link` avec `prefetch={false}` : en export statique, chaque
   lien préchargé produit une 404 en console, en ligne aussi.

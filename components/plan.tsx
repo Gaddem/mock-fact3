@@ -1,11 +1,12 @@
 'use client'
 
-import Image, { type StaticImageData } from 'next/image'
+import Image from 'next/image'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { abonnerEnVue, avanceeSequence, mouvementReduit } from '@/lib/scroll'
+import type { Photo } from '@/lib/photos'
 
 type Props = {
-  photo: StaticImageData
+  photo: Photo
   /** Ce que l'on voit. La photo porte le sens ici, elle n'est jamais décorative. */
   alt: string
   cadrage?: string

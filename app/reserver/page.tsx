@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Plan } from '@/components/plan'
 import { Deplie } from '@/components/deplie'
-import chemin from '@/public/images/chemin-du-lieu-dit.jpg'
+import { PHOTOS } from '@/lib/photos'
 
 export const metadata: Metadata = {
   title: 'Réserver',
@@ -20,7 +20,7 @@ export default function Reserver() {
   return (
     <>
       <Plan
-        photo={chemin}
+        photo={PHOTOS.cheminDuLieuDit}
         priorite
         premier
         alt="Un chemin de terre à deux ornières qui monte entre des haies vives, sous des arbres encore nus."
