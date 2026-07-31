@@ -1,0 +1,14 @@
+{
+  "slug": "mock-fact3",
+  "marque": "La Ferrandelle",
+  "port": 4173,
+  "pages": [
+    "/",
+    "/la-table/",
+    "/le-menu/",
+    "/reserver/"
+  ],
+  "introuvable": "/inconnue/",
+  "colonneCollante": null,
+  "interditsSiMasque": []
+}
